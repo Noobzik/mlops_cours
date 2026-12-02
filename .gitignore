@@ -5,3 +5,4 @@ mlruns/
 .idea
 data
 uv.lock
+__pycache__

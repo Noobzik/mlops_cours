@@ -1,6 +1,6 @@
 import marimo
 
-__generated_with = "0.20.2"
+__generated_with = "0.25.2"
 app = marimo.App()
 
 
@@ -16,13 +16,15 @@ def _(mo):
     mo.md(r"""
     # 1. Présentation du cours
 
+    ## 1.1 Introduction
+
     Le cours **Machine Learning Operation** ou simplement `MLOps` vise à acquérir des compétences et bonnes pratiques liées à la mise en production de modèles de Machine Learning, qualifiée de **MLOps**.
 
-    Nous nous sommes rendu que les futures Data Scientist ne savent pas convertir un projet notebook vers un projet qui est prête à être en production une fois arrivée sur le marché du travail.
+    Nous nous sommes rendu que les futures Data Scientist (maintenant AI Scientist/Engineer) ne savent pas convertir un projet notebook vers un projet qui est prêt à être en production une fois arrivée sur le marché du travail.
 
-    Ce cours permet donc de combler ce manque.
+    Ce cours permet donc de combler en partie ce manque.
 
-    ## Évaluations
+    ## 1.2 Évaluation
 
     D'une **évaluation finale** à la dernière journée en après midi avec Hedi Boufaden sous forme de projet donnant lieu à une soutenance.
 
@@ -57,10 +59,10 @@ def _(mo):
     - Chaque groupe doit être constitué de **4 à 5 personnes** maximum.
     - Une **présentation orale de 20 minutes** (incluant les questions) aura lieue lors du dernier cours. Lors de cette présentation, **tous les membres du groupes doivent prendre la parole** et présenter leur partie.
     - Le projet doit être **fonctionnel, opérationnel et documenté** le jour de la présentation.
-    - Les livrables (présentation + code source) sont à fournir sur la plateforme CYU. Un lien GitHub peut être envoyé ou supplément, mais **ne se substitue pas** aux livrables du code source du cyu.
+    - Les livrables (présentation + code source) sont à fournir sur la plateforme CYU (si disponible). Un lien GitHub peut être envoyé ou supplément, mais **ne se substitue pas** aux livrables du code source du cyu.
 
     /// attention
-    Pensez à <b>ne pas ajouter le dossier d'environnement virtuel</b> (<code>env</code> ou <code>venv</code>) pour éviter d'avoir un dossier compressé de plusieurs centaines de Mo !
+    Pensez à <b>ne pas ajouter le dossier d'environnement virtuel</b> (<code>env</code> ou <code>venv</code>) pour éviter d'avoir un dossier compressé de plusieurs centaines de Go !
     ///
 
     ### Description du projet
@@ -77,18 +79,13 @@ def _(mo):
     - Générer automatiquement des images Google Maps à partir d'images satellites.
     - Prédire le coût énergétique d'un foyer.
 
-    /// note | Nouveauté 2026 CY-Tech:
+    /// note | Nouveauté 2026-2027 CY-Tech:
     - Le cours à été mis à jour pour prendre en compte le passage à `astral/uv`, `astral/ty` et `astral/ruff`
+    - Conversion du code Pandas vers Polars pour refléter la réalité des pratiques en entreprise.
     - Vous êtes libre de réutiliser le projet Big Data, la partie IA que vous avez du développé.
-    - Pour le moment, nous utiliserons MLFlow 3.0.1
-    - Airflow sera là uniquement dans le cadre d'une introduction
-    - Malheureusement, pas de NannyML pour la supervisions de métric. Le temps vous manque pour boucler la partie MLOps
+    - Airflow sera là uniquement dans le cadre d'une introduction.
+    - Malheureusement, pas de NannyML / Evidently.ai pour la supervision de métriques. Le temps vous manque pour boucler la partie MLOps
     """)
-    return
-
-
-@app.cell
-def _():
     return
 
 
