@@ -1,6 +1,6 @@
 import marimo
 
-__generated_with = "0.20.2"
+__generated_with = "0.26.0"
 app = marimo.App()
 
 
@@ -26,7 +26,6 @@ def _(mo):
 
     <img src="https://media.giphy.com/media/ZVUu5Pm23hDZS/giphy.gif" width="300" />
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -50,7 +49,6 @@ def _(mo):
 
     En bref, Kedro nous permet d'avoir un projet Python **entièrement pensé** pour le Machine Learning et optimisé dans ce sens. Il existe d'autres alternatives à Kedro (comme Kubeflow qui se base sur Kubernetes), mais il a l'avantage d'être rapide à prendre en main et possède une communauté déjà active.
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -68,7 +66,6 @@ def _(mo):
     A vour de l'appliquer dans vos futures projets. Vous verrez que chaque cellule est sous la forme d'une fonction si vous ouvrez un notebook marimo à l'aide d'un éditeur de code de votre choix.
     ///
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -80,7 +77,6 @@ def _(mo):
 
     Créons un nouveau terminal et un nouveau projet Kedro.
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -88,7 +84,6 @@ def _(mo):
     mo.md(r"""
     `uvx --python 3.12 kedro new`
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -102,7 +97,6 @@ def _(mo):
     Certains développeurs n'ont pas encore migré leur code source vers python 3.14, c'est notament le cas de Kedro.
     ///
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -112,7 +106,6 @@ def _(mo):
     2. Au niveau des `projet tools`, nous saissons la valeur `1-5`
     3. Et nous n'allons pas générer de pipelines
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -156,7 +149,6 @@ def _(mo):
     Your project 'purchase-predict' has been created in the directory
     ```
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -164,7 +156,6 @@ def _(mo):
     mo.md(r"""
     Ce qui nous donne l'architecture des dossiers suivants :
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -216,7 +207,6 @@ def _(mo):
             └── test_run.py
     ```
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -237,7 +227,6 @@ def _(mo):
 
     Pour cela nous tapons la commande `uv sync`
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -267,7 +256,6 @@ def _(mo):
 
     À partir de ces données `primary.csv`, nous encoderons vers un nouveau fichier `dataset.csv` dans le dossier `feature`, dont nous récupérerons les sous-ensembles d'apprentissage et de test. Pour référencer tous ces fichiers dans le Data Catalog, nous éditons le fichier `conf/base/catalog.yml` en spécifiant le nom, le type de données et le chemin en relatif par rapport au dossier racine.
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -275,31 +263,36 @@ def _(mo):
     mo.md(r"""
     ```yml
     primary:
-      type: pandas.CSVDataset
+      type: polars.EagerPolarsDataset
       filepath: data/03_primary/primary.csv
+      file_format: csv
 
     dataset:
-      type: pandas.CSVDataset
-      filepath: data/04_feature/dataset.csv
+      type: polars.EagerPolarsDataset
+      filepath: data/04_feature/dataset.parquet
+      file_format: parquet
 
     X_train:
-      type: pandas.CSVDataset
+      type: polars.EagerPolarsDataset
       filepath: data/05_model_input/X_train.csv
-
-    y_train:
-      type: pandas.CSVDataset
-      filepath: data/05_model_input/y_train.csv
+      file_format: csv
 
     X_test:
-      type: pandas.CSVDataset
+      type: polars.EagerPolarsDataset
       filepath: data/05_model_input/X_test.csv
+      file_format: csv
+
+    y_train:
+      type: polars.EagerPolarsDataset
+      filepath: data/05_model_input/y_train.csv
+      file_format: csv
 
     y_test:
-      type: pandas.CSVDataset
+      type: polars.EagerPolarsDataset
       filepath: data/05_model_input/y_test.csv
+      file_format: csv
     ```
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -323,7 +316,6 @@ def _(mo):
 
     Kedro va nous permettre de créer ces pipelines, garantissant que les **artifacts** (données construites, modèles, etc) vont être disponibles pour les autres nodes du pipeline. C'est un outil essentiel car il va nous assurer que les traitements sont homogènes et que lorsque l'on souhaitera entraîner un nouveau modèle par exemple, les données subiront exactement le même traitement puisqu'elles passeront par le même pipeline. On évite ainsi les risques d'oubli ou d'erreur de cohérence entre deux exécutions successives, chose qui arrive plus souvent que l'on ne l'imagine avec les Jupyter Notebooks.
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -338,7 +330,6 @@ def _(mo):
 
     Commençons tout d'abord par télécharger le fichier d'échantillon dans le dossier `data/03_primary`.
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -348,7 +339,6 @@ def _(mo):
     cp data/primary.csv purchase-predict/data/03_primary/primary.csv
     ```
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -366,42 +356,48 @@ def _(mo):
     La fonction `encode_features` va récupérer `dataset`, qui correspond au fichier CSV ayant subit les transformations (notamment via Spark SQL).
     Notre IDE va se plaindre que sklearn n'est pas installé, il faudra tout simplement l'installer avec `uv add scikit-learn`
     """)
-    return
 
 
 @app.cell(hide_code=True)
 def _(mo):
-    mo.md(r"""
+    mo.md(r'''
+    Vous-vous rappelez de ce que nous avons écrit dans les notebooks précédents?
     ```py
-    import pandas as pd
+    features = dataset_3.drop(["user_id", "user_session"]).with_columns(
+        pl.col("category", "sub_category", "brand")
+        .cast(pl.String)
+        .fill_null("unknown")
+        .cast(pl.Categorical)
+        .to_physical()
+        .cast(pl.Int64),
+        pl.col("weekday").cast(pl.Int64),
+    )
+    ```
 
-    from sklearn.preprocessing import LabelEncoder
-    from sklearn.model_selection import train_test_split
+    Nous allons le ré-écrire avec un `LabelEncoder` afin que nous puissons utiliser la convention de nommage `encoder,transform(...)` sur les code qui vont suivre
 
 
+    ```py
     def encode_features(
-        dataset: pd.DataFrame,
-    ) -> dict[str, pd.DataFrame | dict[str, LabelEncoder]]:
-        "\"\"
-        Encode features of data file.
-        "\"\"
-        features = dataset.drop(["user_id", "user_session"], axis=1).copy()
-
-        encoders = []
+        dataset: pl.DataFrame,
+    ) -> dict[str, pl.DataFrame | dict[str, LabelEncoder]]:
+        """Encode features of data file."""
+        features = dataset.drop(["user_id", "user_session"])
         transform_pipeline: dict[str, LabelEncoder] = {}
+
         for label in ["category", "sub_category", "brand"]:
-            features[label] = features[label].astype("string").fillna("unknown")
+            col = features[label].cast(pl.String).fill_null("unknown")
             encoder = LabelEncoder()
-            features[label] = encoder.fit_transform(features[label])
-            encoders.append((label, features[label]))
+            codes = encoder.fit_transform(col.to_numpy())
+            features = features.with_columns(
+                pl.Series(label, codes, dtype=pl.Int64)
+            )
             transform_pipeline[label] = encoder
 
-        features["weekday"] = features["weekday"].astype(int)
+        features = features.with_columns(pl.col("weekday").cast(pl.Int64))
         return dict(features=features, transform_pipeline=transform_pipeline)
-
     ```
-    """)
-    return
+    ''')
 
 
 @app.cell(hide_code=True)
@@ -414,7 +410,7 @@ def _(mo):
 
     Cela tombe bien, puisque nous avons à notre disposition, `transform_pipeline` qui est récupéré à l'issue de l'appel de la fonction `encode_feature`
 
-    Nous devons donc l'ajouter dans notre catalogue
+    Nous devons donc l'ajouter dans notre catalogue, situé à `conf/base/catalogue.yml`
 
     ```
     transform_pipeline:
@@ -426,19 +422,23 @@ def _(mo):
 
     L'autre fonction, `split_dataset`, opère simplement une séparation en deux sous-échantillons. L'argument `test_ratio` permettra de spécifier la proportion d'observation à considérer dans le sous-échantillon de test.
     """)
-    return
 
 
 @app.cell(hide_code=True)
 def _(mo):
-    mo.md(r"""
+    mo.md(r'''
     ```Py
-    def split_dataset(dataset: pd.DataFrame, test_ratio: float) -> dict[str, pd.DataFrame]:
-        "\"\"
+    import polars as pl
+
+    from sklearn.preprocessing import LabelEncoder
+    from sklearn.model_selection import train_test_split
+
+    def split_dataset(dataset: pl.DataFrame, test_ratio: float) -> dict[str, pl.DataFrame]:
+        """
         Splits dataset into a training set and a test set.
-        "\"\"
-        X = dataset.drop("purchased", axis=1)
-        y = dataset["purchased"]
+        """
+        X = dataset.drop("purchased")
+        y = dataset.select("purchased")
 
         X_train, X_test, y_train, y_test = train_test_split(
             X, y, test_size=test_ratio, random_state=40
@@ -446,21 +446,7 @@ def _(mo):
 
         return dict(X_train=X_train, y_train=y_train, X_test=X_test, y_test=y_test)
     ```
-    """)
-    return
-
-
-@app.cell(hide_code=True)
-def _(mo):
-    mo.md(r"""
-    /// attention |
-    Note : Il se peut que vous avez un warning concernant la ligne `dataset.drop(["user_id", "user_sessions"], axis=1).copy()`.
-    En effet, drop permet de renvoyer soit un DataFrame (ce qui est le cas ici), soit rien du tout, en attribuant la valeur `False` à `inplace`.
-
-    Pour effacer ce warning, nous devons installer `pandas-stubs` à l'aide de la commande `uv add pandas-stubs`
-    ///
-    """)
-    return
+    ''')
 
 
 @app.cell(hide_code=True)
@@ -476,7 +462,6 @@ def _(mo):
     test_ratio: 0.3
     ```
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -488,7 +473,6 @@ def _(mo):
     - Les arguments de la fonction (sous forme de liste ou dictionnaire).
     - Les sorties du modèles (sous forme de liste ou dictionnaire).
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -520,10 +504,8 @@ def _(mo):
                 ),
             ]
         )
-
     ```
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -537,7 +519,6 @@ def _(mo):
 
     ![alt](public/kedro1.jpg.jpeg)
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -565,7 +546,7 @@ def _(mo):
     ```
 
     Ce qui est normal, car depuis la version final (donc la 1) de kedro, les Datasets ne sont plus fourni.
-    Nous devons donc les installer à l'aide de la commande : `uv add kedro-datasets`
+    Nous devons donc les installer à l'aide de la commande : `uv add "kedro-datasets[polars-eagerpolarsdataset]"`
 
     Relancez la pipeline et tout devrait s'exécuter avec succès.
 
@@ -601,17 +582,15 @@ def _(mo):
                         INFO     Pipeline execution completed successfully in 0.3 sec.                                                    runner.py:119
     ```
     """)
-    return
 
 
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
     Deux remarques :
-     - Pour cacher les message en lien avec la télémétrie, vous devez créer un fichier .telemetrie au même endroit que `pyproject.toml` et renseigner la ligne `consent: false`
-      - Pour des éventuelles accélérations de traitement de données, lorsqu'il y a plusieurs fichier, il est peut être avantageux d'ajouter la commande ` --async` à la fin
+    - Pour cacher les message en lien avec la télémétrie, vous devez créer un fichier .telemetrie au même endroit que `pyproject.toml` et renseigner la ligne `consent: false`
+    - Pour des éventuelles accélérations de traitement de données, lorsqu'il y a plusieurs fichier, il est peut être avantageux d'ajouter la commande ` --async` à la fin
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -621,17 +600,20 @@ def _(mo):
 
     ### Visualisation des pipelines
 
-    La dernière dépendance `kedro-viz` peut être utile car elle permet de visualiser les différents pipelines directement depuis le navigateur. Pour cela nous devons l'ajouter à l'aide de la commande `uv add kedro-viz`
+    La dernière dépendance `kedro-viz` peut être utile car elle permet de visualiser les différents pipelines directement depuis le navigateur. Pour cela nous devons l'ajouter à l'aide de la commande
+
+    ```
+    uv add kedro-viz
+    ```
 
     Pour lancer le serveur de visualisation, il suffit d'exécuter la commande suivante (attention de vérifier que l'environnement virtuel est bien activé).
 
     ```
-    uv run kedro viz run --port 4141
+    uv run kedro viz run --port 4141 --no-browser
     ```
 
     Une fois lancé, nous pouvons y accéder [par ce lien](http://localhost:4141) :
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -647,7 +629,6 @@ def _(mo):
 
     > ➡️ Après avoir construit le pipeline de traitement de données, place au **pipeline d'entraînement du modèle**.
     """)
-    return
 
 
 if __name__ == "__main__":
