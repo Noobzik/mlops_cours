@@ -1,6 +1,6 @@
 import marimo
 
-__generated_with = "0.20.2"
+__generated_with = "0.26.0"
 app = marimo.App()
 
 
@@ -27,7 +27,6 @@ def _(mo):
 
     <img src="https://media.giphy.com/media/Rd6sn03ncIklmprvy6/giphy.gif" />
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -72,7 +71,6 @@ def _(mo):
     - **L'évaluation de modèle**, où l'on calcule ses performances, audite son fonctionnement et affiche des courbes.
     - Le **test de modèle** où l'on développe des tests explicites pour vérifier que le comportement du modèle est bien celui attendu.
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -84,7 +82,6 @@ def _(mo):
 
     Testons la librairie sur le premier fichier suivant. Nous avons codé la fonction `argmax` qui cherche à obtenir la position du plus grand élément d'une liste. Nous codons également la fonction `test_argmax` qui va tester unitairement la fonction `argmax` sur plusieurs exemples : cela reflète du comportement attendu de la fonction.
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -122,7 +119,6 @@ def _(mo):
 
     Et nous exécutons la commande suivante pour lancer les tests
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -136,7 +132,6 @@ def _(mo):
     ou uv run pytest (chemin absolue de pytest_1.py)
     ```
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -174,7 +169,6 @@ def _(mo):
         assert argmax([]) == None
     ```
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -203,7 +197,6 @@ def _(mo):
         assert argmin([]) == None
     ```
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -247,7 +240,6 @@ def _(mo):
         assert argmax([]) == None
     ```
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -257,7 +249,6 @@ def _(mo):
     pytest pytest_2.py -v
     ```
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -275,7 +266,6 @@ def _(mo):
 
     Remplacez le code de `pytest_2.py` par celui là
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -316,7 +306,6 @@ def _(mo):
         assert argmax(test_data) == 3
     ```
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -326,7 +315,6 @@ def _(mo):
     pytest pytest_2.py -v
     ```
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -338,7 +326,6 @@ def _(mo):
 
     Regardons le code suivant.
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -382,7 +369,6 @@ def _(mo):
         assert argmax(test_data) == 3
     ```
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -396,14 +382,12 @@ def _(mo):
 
     Exécutons maintenant `pytest`. (N'oubliez pas de remplacer à nouveau de contenu du code de `pytest_2.py` par ce code ci-dessus)
     """)
-    return
 
 
 @app.cell
 def _(subprocess):
     #! pytest /tmp/pytest_2.py -v
     subprocess.call(["pytest", "/tmp/pytest_2.py", "-v"])
-    return
 
 
 @app.cell(hide_code=True)
@@ -413,7 +397,6 @@ def _(mo):
 
     Maintenant que nous avons vu les points essentiels de `pytest`, nous pouvons dorénavant intégrer les tests unitaires dans notre projet Kedro. Et un avantage non négligeable est que Kedro supporte nativement `pytest` pour les tests unitaires : il dispose même de la commande `kedro test`. 🙂
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -423,7 +406,6 @@ def _(mo):
 
     Intégrons les tests unitaires et du modèle dans notre projet Kedro. En regardant la structure du projet, nous pouvons observer le dossier `tests` qui contient le fichier `test_run.py`.
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -435,7 +417,6 @@ def _(mo):
     project's structure, and in files named test_*.py.
     ```
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -443,7 +424,6 @@ def _(mo):
     mo.md(r"""
     Pour exécuter proprement les tests avec Kedro, il faut que la structure des fichiers des tests soit identique à celle utilisée dans `src/purchase_predict` mais dans un dossier tests situé a la racine. Nous devons donc créer un dossier `tests` qui contient lui meme un dossier `pipeline` puis dans ce meme dossier crée le dossier `processing` pour répliquer l'architecture à l'identique. Vous avez du remarqué qu'en utilisant `pipeline create`, ces dossiers sont automatiquement crées notament avec `training` et `loading`.
     """)
-    return
 
 
 app._unparsable_cell(
@@ -488,7 +468,7 @@ app._unparsable_cell(
         │   ├── __init__.py
         │   └── test_run.py
     """,
-    name="_"
+    name="_",
 )
 
 
@@ -496,7 +476,7 @@ app._unparsable_cell(
     r"""
     uv sync
     """,
-    name="_"
+    name="_",
 )
 
 
@@ -519,12 +499,12 @@ def _(mo):
 
     Dans le pipeline `loading` créons le fichier `test_nodes.py`. Seule la fonction `load_csv_from_bucket` est présente : nous allons uniquement tester cette dernière.
     """)
-    return
 
 
 @app.cell
 def _():
-    import pandas as pd
+    # test_nodes.py
+    import polars as pl
 
     from purchase_predict.pipelines.loading.nodes import load_csv_from_bucket
 
@@ -533,7 +513,7 @@ def _():
         df = load_csv_from_bucket(project_id, primary_folder)
         print(df.head())
 
-    return load_csv_from_bucket, pd
+    return load_csv_from_bucket, pl
 
 
 @app.cell(hide_code=True)
@@ -547,7 +527,6 @@ def _(mo):
 
     D'après <a href="https://docs.pytest.org/en/stable/fixture.html#conftest-py-sharing-fixture-functions" target="_blank">la documentation</a> de `pytest` sur les fixtures, nous pouvons les centraliser dans un fichier nommé `conftest.py` qui sera automatiquement exécuté avant les tests unitaires. Nous en créons un dans le dossier `loading`.
     """)
-    return
 
 
 @app.cell
@@ -572,14 +551,13 @@ def _(mo):
     mo.md(r"""
     L'argument `scope="module"` permet de spécifier que les fixtures seront accessibles à l'intérieur de `purchase_predict`. Il ne reste plus qu'à lancer les test avec Kedro.
     """)
-    return
 
 
 app._unparsable_cell(
     r"""
     uv run pytest
     """,
-    name="_"
+    name="_",
 )
 
 
@@ -623,7 +601,6 @@ def _(mo):
     ================================================ 2 passed in 7.66s ================================================
     ```
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -636,7 +613,6 @@ def _(mo):
 
     Verifiez que votre service account mentionée dans les logs possède bien le rôle de `Lecteur d'objets Storage` en allant depuis `IAM & Admin` --> `IAM` --> `Votre service account` --> `Crayon` --> `Ajouter rôle` --> `Lecteur d'objets Storage`.
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -644,16 +620,15 @@ def _(mo):
     mo.md(r"""
     Au tout début, `pytest` exécute le test sur `test_run.py`, qui montre un exemple de test unitaire avec Kedro. Ensuite, il exécute le seul autre fichier de test présent `test_nodes.py`. Puisqu'il n'y a aucun problème, cela signifie que le code n'a pas généré d'erreurs et que, en théorie, nous avons correctement réussi à implémenter la fonction de test avec Kedro. C'est alors que nous pouvons rajouter des tests et des conditions dans la fonction.
     """)
-    return
 
 
 @app.cell
-def _(load_csv_from_bucket, pd):
+def _(load_csv_from_bucket, pl):
     def test_load_csv_from_bucket(project_id, primary_folder):
         df = load_csv_from_bucket(project_id, primary_folder)
-        assert type(df) == pd.DataFrame
-        assert df.shape[1] == 16
-        assert "purchased" in df
+        assert isinstance(df, pl.DataFrame)
+        assert df.width == 16
+        assert "purchased" in df.columns
 
     return
 
@@ -661,11 +636,10 @@ def _(load_csv_from_bucket, pd):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    ## 6. Tests sur les pipelines
+    ## 7. Tests sur les pipelines
 
     En plus de tests unitaires sur les nodes, il est également possible d'effectuer des tests unitaires sur les pipelines. Cela permet, par exemple, de s'assurer du bon déroulement du pipeline en fonction de plusieurs situations (données incomplètes ou manquantes, mauvaise configuration de paramètres). En respectant le même principe que pour les nodes, nous allons créer le fichier `test_pipeline.py`.
     """)
-    return
 
 
 @app.cell
@@ -680,8 +654,6 @@ def _():
         pipeline = create_pipeline()
         pipeline_output = runner.run(pipeline, catalog_test)
 
-    return
-
 
 @app.cell(hide_code=True)
 def _(mo):
@@ -690,7 +662,6 @@ def _(mo):
 
     Le catalogue de données représente lui aussi une fixture que nous rajoutons dans `conftest.py`.
     """)
-    return
 
 
 @app.cell
@@ -718,8 +689,6 @@ def _(pytest):
         )
         return catalog
 
-    return
-
 
 @app.cell(hide_code=True)
 def _(mo):
@@ -732,7 +701,6 @@ def _(mo):
 
     Pour rappel, le pipeline `loading` était défini de la manière suivante.
     """)
-    return
 
 
 @app.cell
@@ -756,14 +724,13 @@ def _(mo):
     mo.md(r"""
     Là-aussi, `pytest` remplacera `catalog_test` par la fixture associée et permettra d'initialiser correctement l'environnement de test.
     """)
-    return
 
 
 app._unparsable_cell(
     r"""
     kedro test
     """,
-    name="_"
+    name="_",
 )
 
 
@@ -809,7 +776,6 @@ def _(mo):
     =============================================== 4 passed in 14.98s ================================================
     ```
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -819,7 +785,6 @@ def _(mo):
 
     on peut donc remplacer le test_pipeline.py du dossier loading dans les tests par:
     """)
-    return
 
 
 @app.cell
@@ -839,8 +804,6 @@ def _():
         assert df.shape[1] == 16
         assert "purchased" in df
 
-    return (pd,)
-
 
 @app.cell(hide_code=True)
 def _(mo):
@@ -854,7 +817,6 @@ def _(mo):
 
     > ➡️ Il nous reste maintenant à définir et rédiger les <b>tests sur le modèle de Machine Learning</b>.
     """)
-    return
 
 
 if __name__ == "__main__":
