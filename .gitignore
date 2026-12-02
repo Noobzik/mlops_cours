@@ -1,6 +1,7 @@
 notebooks/purchase-predict/
 notebooks/data
 notebooks/__marimo__
+mlruns/
 .idea
 data
 uv.lock
