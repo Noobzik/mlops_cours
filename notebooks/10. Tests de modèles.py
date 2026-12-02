@@ -4,7 +4,7 @@
 
 import marimo
 
-__generated_with = "0.20.2"
+__generated_with = "0.26.0"
 app = marimo.App()
 
 
@@ -33,7 +33,6 @@ def _(mo):
 
     <img src="https://media.giphy.com/media/lQ0VQmLuLH7lS/giphy.gif" />
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -73,7 +72,6 @@ def _(mo):
 
     Dans le dossier de test, créons le dossier `processing` avec le fichier `conftest.py`. Nous allons définir un catalogue de données pour ce test.
     """)
-    return
 
 
 @app.cell
@@ -108,7 +106,6 @@ def _(mo):
 
     Créons ensuite comme nous l'avions fait le fichier `test_nodes.py` dans le dossier `processing`.
     """)
-    return
 
 
 @app.cell
@@ -128,14 +125,13 @@ def _(mo):
     mo.md(r"""
     La fonction `test_encode_features` va tester `encode_features` à partir de la fixture `dataset_not_encoded` que nous venons de définir dans `conftest.py`. Exécutons les tests avec Kedro.
     """)
-    return
 
 
 app._unparsable_cell(
     r"""
     pytest tests/pipelines/processing/ -s
     """,
-    name="_"
+    name="_",
 )
 
 
@@ -146,7 +142,6 @@ def _(mo):
 
     Si tout s'est bien passé, alors nos fixtures sont correctement en place et nous pouvons intégrer les **tests pré-entraînement**.
     """)
-    return
 
 
 @app.cell
@@ -171,8 +166,6 @@ def _(LabelEncoder, encode_features, pd):
         assert (df["purchased"].value_counts() / df.shape[0] > BALANCE_THRESHOLD).all()
         print(df.head())
 
-    return
-
 
 @app.cell(hide_code=True)
 def _(mo):
@@ -181,7 +174,6 @@ def _(mo):
 
     Écrivons maintenant les tests pour la fonction `split_dataset`. Il nous faut rajouter deux fixtures dans le fichier `conftest.py` : une pour le jeu de données encodé (après application de `encode_features`) et une pour le ratio de test.
     """)
-    return
 
 
 @app.cell
@@ -194,15 +186,12 @@ def _(encode_features, pytest):
     def dataset_encoded(dataset_not_encoded):
         return encode_features(dataset_not_encoded)['features']
 
-    return
-
 
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
     De la même manière, nous ajoutons le test `test_split_dataset` au fichier `test_nodes.py`.
     """)
-    return
 
 
 @app.cell
@@ -212,14 +201,12 @@ def _(split_dataset):
     def test_split_dataset(dataset_encoded, test_ratio):
         X_train, y_train, X_test, y_test = split_dataset(dataset_encoded, test_ratio).values()
         # Checks both sets size
-        assert X_train.shape[0] == y_train.shape[0]
-        assert X_test.shape[0] == y_test.shape[0]
-        assert X_train.shape[0] + X_test.shape[0] == dataset_encoded.shape[0]
+        assert X_train.height == y_train.height
+        assert X_test.height == y_test.height
+        assert X_train.height + X_test.height == dataset_encoded.height
         # Note that train_test_split of scikit-learn use np.ceil for test split
         # https://github.com/scikit-learn/scikit-learn/blob/42aff4e2edd8e8887478f6ff1628f27de97be6a3/sklearn/model_selection/_split.py#L1797
         assert np.ceil(dataset_encoded.shape[0] * test_ratio) == X_test.shape[0]
-
-    return (np,)
 
 
 @app.cell(hide_code=True)
@@ -227,14 +214,13 @@ def _(mo):
     mo.md(r"""
     Lançons les tests.
     """)
-    return
 
 
 app._unparsable_cell(
     r"""
     pytest tests/pipelines/processing/ -s
     """,
-    name="_"
+    name="_",
 )
 
 
@@ -250,7 +236,7 @@ app._unparsable_cell(
 
     ========================== 2 passed in 0.65s ==========================
     """,
-    name="_"
+    name="_",
 )
 
 
@@ -263,7 +249,6 @@ def _(mo):
 
     Il ne reste plus qu'à tester le pipeline `processing` en entier, qui fait appel aux deux fonctions. À noter que dans ce cas, il n'y a pas besoin de tester le jeu de données intermédiaire car les tests unitaires sont supposés déjà valides. Pour rappel, le pipeline `processing` est constitué de deux nodes.
     """)
-    return
 
 
 @app.cell
@@ -297,7 +282,6 @@ def _(mo):
     mo.md(r"""
     Créons un catalogue de test pour `processing` dans le fichier `conftest.py`.
     """)
-    return
 
 
 @app.cell
@@ -312,8 +296,6 @@ def _(pytest):
         })
         return catalog
 
-    return
-
 
 @app.cell(hide_code=True)
 def _(mo):
@@ -326,11 +308,11 @@ def _(mo):
 
     Le contenu de `test_pipeline.py` s'écrit directement.
     """)
-    return
 
 
 @app.cell
 def _():
+    import polars as pl
     from kedro.runner import SequentialRunner
     from purchase_predict.pipelines.processing.pipeline import create_pipeline
 
@@ -339,15 +321,15 @@ def _():
         pipeline = create_pipeline()
         pipeline_output = runner.run(pipeline, catalog_test)
         # Load data from MemoryDataset objects
-        X_train = pipeline_output["X_train"].load()
-        y_train = pipeline_output["y_train"].load()
-        X_test = pipeline_output["X_test"].load()
-        y_test = pipeline_output["y_test"].load()
+        X_train: pl.DataFrame = pipeline_output["X_train"].load()
+        y_train: pl.DataFrame = pipeline_output["y_train"].load()
+        X_test: pl.DataFrame = pipeline_output["X_test"].load()
+        y_test: pl.DataFrame = pipeline_output["y_test"].load()
 
-        assert X_train.shape[0] == y_train.shape[0]
-        assert X_test.shape[0] == y_test.shape[0]
+        assert X_train.height == y_train.height
+        assert X_test.height == y_test.height
 
-    return
+    return (pl,)
 
 
 @app.cell(hide_code=True)
@@ -355,13 +337,11 @@ def _(mo):
     mo.md(r"""
     Exécutons l'intégralité des tests.
     """)
-    return
 
 
 @app.cell
 def _(pytest):
     pytest
-    return
 
 
 @app.cell(hide_code=True)
@@ -408,7 +388,6 @@ def _(mo):
     =============================================== 7 passed in 23.50s ================================================
     ```
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -416,7 +395,6 @@ def _(mo):
     mo.md(r"""
     Et voilà ! Jusqu'ici, nos deux pipelines `loading` et `processing` sont testés. Nous avons réalisé les tests pré-entraînement. Mais qu'en est-il de ceux concernant le modèle ?
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -434,7 +412,6 @@ def _(mo):
 
     Commençons par récupérer le modèle de boosting que nous avions entraîné avec la base de test.
     """)
-    return
 
 
 @app.cell
@@ -443,9 +420,9 @@ def _(pd):
     import joblib
     import shap
 
-    model = joblib.load(os.path.expanduser('notebooks/data/model.pkl'))
-    X_test = pd.read_csv(os.path.expanduser('notebooks/data/X_test.csv'))
-    y_test = pd.read_csv(os.path.expanduser('notebooks/data/y_test.csv')).values.flatten()
+    model = joblib.load(os.path.expanduser('data/model.pkl'))
+    X_test = pd.read_csv(os.path.expanduser('data/X_test.csv'))
+    y_test = pd.read_csv(os.path.expanduser('data/y_test.csv')).values.flatten()
     return X_test, model, shap
 
 
@@ -460,15 +437,13 @@ def _(mo):
 
     Sélectionnons une seule observation aléatoire `x_unit`.
     """)
-    return
 
 
 @app.cell
 def _(X_test, model):
-    x_unit = X_test.loc[4720, :].copy()
+    _x = X_test[4720]  # single-row DataFrame, shape (1, n_features)
 
-    print("Pos : {:2.3f}%".format(model.predict_proba([x_unit])[0, 1] * 100))
-    return
+    print("Pos : {:2.3f}%".format(model.predict_proba(_x)[0, 1] * 100))
 
 
 @app.cell(hide_code=True)
@@ -476,62 +451,71 @@ def _(mo):
     mo.md(r"""
     La probabilité associée ici est d'environ 92%. Appliquons une perturbation de +1€ et -1€.
     """)
-    return
 
 
 @app.cell
-def _(X_test, model):
-    x_unit_1 = X_test.loc[4720, :].copy()
-    x_unit_1['price'] = x_unit_1['price'] + 1
-    print('Pos : {:2.3f}%'.format(model.predict_proba([x_unit_1])[0, 1] * 100))
-    x_unit_1 = X_test.loc[4720, :].copy()
-    x_unit_1['price'] = x_unit_1['price'] - 1
-    print('Pos : {:2.3f}%'.format(model.predict_proba([x_unit_1])[0, 1] * 100))
-    return
+def _(X_test, model, pl):
+    _x = X_test[4720].with_columns(pl.col("price") + 1)
+    print("Pos : {:2.10f}%".format(model.predict_proba(_x)[0, 1] * 100))
+
+    _x = X_test[4720].with_columns(pl.col("price") - 1)
+    print("Pos : {:2.10f}%".format(model.predict_proba(_x)[0, 1] * 100))
 
 
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    Sur cette observation en particulier, la différence de probabilité est de $0.165\%$. L'impact est **très limité**, indiquant que le modèle est régulier au voisinage de ce point.
+    Pour cette observation en particulier, la différence de probabilité est de $0\%$. Le modèle est localement constant autour de ce point : aucun seuil de séparation sur le prix ne se situe dans l'intervalle ±1 autour de sa valeur, donc la prédiction ne change pas.
 
-    Calculons maintenant cette différence (en valeur absolue) de probabilité (pour la classe positive) pour chaque observation.
+    C'est attendu pour un modèle à base d'arbres, dont la sortie est constante par morceaux, et des variations plus importantes du prix (±10, ±100) modifient bel et bien la probabilité.
+
+    Calculons maintenant cette différence de probabilité (en valeur absolue, pour la classe positive) pour chaque observation.
     """)
-    return
 
 
 @app.cell
-def _(X_test, model, np, pd):
-    X_test_price = X_test[X_test['price'] > 1]
-    X_test_price_plus = X_test_price.copy()
-    # On ne sélectionne que les articles dont le prix est > à 1€, sinon on aurait un prix ... négatif !
-    X_test_price_plus['price'] = X_test_price_plus['price'] + 1
-    X_test_price_minus = X_test_price.copy()
-    X_test_price_minus['price'] = X_test_price_minus['price'] - 1
-    y_price = pd.DataFrame()
-    y_price['y'] = model.predict_proba(X_test_price)[:, 1]
-    y_price['y+'] = model.predict_proba(X_test_price_plus)[:, 1]
-    y_price['y-'] = model.predict_proba(X_test_price_minus)[:, 1]
-    y_price['abs_delta'] = np.abs(y_price['y-'] - y_price['y+'])
-    y_price.sort_values('abs_delta', ascending=False).head(n=10)
+def _(X_test, model, pl):
+    # We only select items whose price is > €1, otherwise we would get a ... negative price!
+    X_test_price = X_test.filter(pl.col("price") > 1)
+    X_test_price_plus = X_test_price.with_columns(pl.col("price") + 1)
+    X_test_price_minus = X_test_price.with_columns(pl.col("price") - 1)
+
+    y_price = pl.DataFrame({
+        "y": model.predict_proba(X_test_price)[:, 1],
+        "y+": model.predict_proba(X_test_price_plus)[:, 1],
+        "y-": model.predict_proba(X_test_price_minus)[:, 1],
+    }).with_columns(
+        (pl.col("y-") - pl.col("y+")).abs().alias("abs_delta")
+    )
+
+    y_price.sort("abs_delta", descending=True).head(10)
     return X_test_price, y_price
 
 
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    Nous pouvons voir que pour une dizaine d'observations au moins, cette variable de 1€ contribue à un différentiel de 20% à 30% sur la probabilité prédite (ce qui est tout de même élevé).
+    Nous pouvons voir que pour une dizaine d'observations au moins, cette variable de 1€ contribue à un différentiel de 4% à 9% sur la probabilité prédite (ce qui est tout de même élevé).
 
     Regardons de quelles observations il s'agit.
     """)
-    return
 
 
 @app.cell
-def _(X_test_price, y_price):
-    idxs = list(y_price.sort_values("abs_delta", ascending=False).head(n=100).index)
-    X_test_price.loc[idxs, :]
-    return (idxs,)
+def _(X_test, model, pl):
+    X_idx = X_test.with_row_index("row_nr").filter(pl.col("price") > 1)
+    feats = X_idx.drop("row_nr")
+
+    _y_price = pl.DataFrame({
+        "row_nr": X_idx["row_nr"],
+        "y": model.predict_proba(feats)[:, 1],
+        "y+": model.predict_proba(feats.with_columns(pl.col("price") + 1))[:, 1],
+        "y-": model.predict_proba(feats.with_columns(pl.col("price") - 1))[:, 1],
+    }).with_columns((pl.col("y-") - pl.col("y+")).abs().alias("abs_delta"))
+
+    top100 = _y_price.sort("abs_delta", descending=True).head(100)
+    top_rows = top100.join(X_idx, on="row_nr", how="left")
+    top_rows
 
 
 @app.cell(hide_code=True)
@@ -539,50 +523,38 @@ def _(mo):
     mo.md(r"""
     Nous aurions pu penser qu'il s'agit d'articles dont le prix est faible. Et pourtant, l'ordre de grandeur est de 20 à 50€ pour la plupart des articles. Regardons les valeurs de Shapley de ces mêmes observations.
     """)
-    return
-
-
-@app.cell
-def _():
-    return
 
 
 @app.cell
 def _(X_test_price, model, shap):
     explainer = shap.TreeExplainer(model)
-    X_shap = X_test_price.copy()
-    # On calcul ici les valeurs de Shapley
+    cols = X_test_price.columns
+    X_shap = X_test_price.to_numpy()
+
     shap_values = explainer.shap_values(X_shap)
-    return X_shap, explainer, shap_values
+    if isinstance(shap_values, list):  # older shap: [class 0, class 1]
+        shap_values = shap_values[1]
+    return X_shap, cols, explainer, shap_values
 
 
 @app.cell
-def _(shap_values):
-    shap_values
-    return
-
-
-@app.cell
-def _(X_shap, idxs, shap, shap_values):
-    shap.summary_plot(shap_values[idxs, :], X_shap.loc[idxs, :], plot_size=0.8)
-    return
+def _(X_shap, cols, shap, shap_values):
+    shap.summary_plot(shap_values, X_shap, feature_names=cols)
 
 
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    Au global, l'impact est limité.
+    Globalement, l'impact de `price` est limité par rapport à `brand`, `product_id`, `num_views_session` et `duration`. Mais il s'agit d'un effet moyen : comme vu plus haut, quelques observations proches d'un seuil de séparation sur le prix peuvent tout de même réagir fortement à une variation de 1 €.
     """)
-    return
 
 
 @app.cell
 def _(y_price):
-    print("Écart-type : {:2.2f}%".format(y_price["abs_delta"].std()))
+    print("Standard deviation : {:2.2f}%".format(y_price["abs_delta"].std()))
     print("Proportion : {:2.2f}%".format(
-        y_price[y_price["abs_delta"] < 0.05].shape[0] / y_price.shape[0] * 100
+        (y_price["abs_delta"] < 0.05).mean() * 100
     ))
-    return
 
 
 @app.cell(hide_code=True)
@@ -590,7 +562,6 @@ def _(mo):
     mo.md(r"""
     En traçant ce delta pour chaque observation dans l'ordre décroissant, nous pouvons voir apparaître un « coude » à partir duquel ce delta stagne.
     """)
-    return
 
 
 @app.cell
@@ -599,13 +570,14 @@ def _(y_price):
 
     n_obs = 1000
 
-    plt.figure(figsize=(16,10))
-    plt.plot(
-        range(n_obs),
-        y_price.sort_values("abs_delta", ascending=False).iloc[:n_obs, -1],
-        lw=2
+    top_delta = (
+        y_price.sort("abs_delta", descending=True)
+        .head(n_obs)["abs_delta"]
+        .to_numpy()
     )
-    return
+
+    plt.figure(figsize=(16, 10))
+    plt.plot(range(len(top_delta)), top_delta, lw=2)
 
 
 @app.cell(hide_code=True)
@@ -613,7 +585,6 @@ def _(mo):
     mo.md(r"""
     Dans notre situation, une variation de 10% **paraît raisonnable**. Il serait donc intéressant de se concentrer sur les quelques observations qui présentent une variation de plus de 20% par rapport à la variable prix.
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -623,14 +594,12 @@ def _(mo):
 
     Les tests directionnels semblent proches des tests d'invariance, à la différence près que l'ensemble des perturbations que nous allons appliquer aux observations devraient avoir un effet **connu à l'avance** sur la sortie du modèle.
     """)
-    return
 
 
 @app.cell
 def _(X_test, model):
-    x_unit_2 = X_test.loc[375, :]
-    model.predict_proba([x_unit_2])
-    return (x_unit_2,)
+    x_unit_2 = X_test[375]
+    model.predict_proba(x_unit_2)
 
 
 @app.cell(hide_code=True)
@@ -638,13 +607,17 @@ def _(mo):
     mo.md(r"""
     L'interprétation locale est d'une grande aide : pourquoi y a-t-il une forte probabilité que cet utilisateur ne finalise pas l'achat ?
     """)
-    return
 
 
 @app.cell
-def _(explainer, shap, shap_values, x_unit_2):
-    shap.force_plot(explainer.expected_value, shap_values[375, :], x_unit_2, matplotlib=True)
-    return
+def _(X_test, explainer, shap, shap_values):
+    shap.force_plot(
+        explainer.expected_value,
+        shap_values[375, :],
+        X_test[375].to_numpy(),
+        feature_names=X_test.columns,
+        matplotlib=True,
+    )
 
 
 @app.cell(hide_code=True)
@@ -654,15 +627,16 @@ def _(mo):
 
     Le but du test directionnel est de se poser la question suivante : et si la durée avait durée 60 secondes de plus, que se passerait-il ?
     """)
-    return
 
 
 @app.cell
-def _(X_test, model):
-    x_unit_3 = X_test.iloc[375, :].copy()
-    x_unit_3['duration'] = x_unit_3['duration'] + 60
-    model.predict_proba([x_unit_3])
-    return
+def _(X_test, model, pl):
+    x = X_test[375, :]  # use the same frame whose SHAP values you plotted
+    x_longer = x.with_columns(pl.col("duration") + 60)
+
+    p_before = model.predict_proba(x)[0, 1]
+    p_after = model.predict_proba(x_longer)[0, 1]
+    print(f"Before: {p_before:.1%}  After: {p_after:.1%}  Change: {(p_after - p_before) * 100:+.1f} points")
 
 
 @app.cell(hide_code=True)
@@ -670,13 +644,6 @@ def _(mo):
     mo.md(r"""
     Ici, la probabilité augmente de près de 70%, alors que la variable n'a augmenté que de 60 secondes. Ce qu'il faut regarder ici, ce sont les autres variables de l'observation.
     """)
-    return
-
-
-@app.cell
-def _(X_test):
-    X_test.iloc[375, :]
-    return
 
 
 @app.cell(hide_code=True)
@@ -684,13 +651,16 @@ def _(mo):
     mo.md(r"""
     Regardons le graphe de dépendance.
     """)
-    return
 
 
 @app.cell
-def _(X_shap, shap, shap_values):
-    shap.dependence_plot("duration", shap_values, X_shap)
-    return
+def _(X_shap, cols, shap, shap_values):
+    shap.dependence_plot(
+        "duration",
+        shap_values,
+        X_shap,
+        feature_names=cols,
+    )
 
 
 @app.cell(hide_code=True)
@@ -700,16 +670,15 @@ def _(mo):
 
     Maintenant, essayons conjointement d'augmenter la valeur de la variable `num_views_session`.
     """)
-    return
 
 
 @app.cell
-def _(X_test, model):
-    x_unit_4 = X_test.iloc[375, :].copy()
-    x_unit_4['duration'] = x_unit_4['duration'] + 10
-    x_unit_4['num_views_session'] = x_unit_4['num_views_session'] + 10
-    model.predict_proba([x_unit_4])
-    return
+def _(X_test, model, pl):
+    x_unit_4 = X_test[375].with_columns(
+        pl.col("duration") + 10,
+        pl.col("num_views_session") + 10,
+    )
+    model.predict_proba(x_unit_4)
 
 
 @app.cell(hide_code=True)
@@ -719,20 +688,23 @@ def _(mo):
 
     Prenons un autre exemple, cette fois-ci pour un utilisateur ayant une forte probabilité de finaliser son achat.
     """)
-    return
 
 
 @app.cell
 def _(X_test, model):
-    x_unit_5 = X_test.loc[4720, :]
-    model.predict_proba([x_unit_5])
-    return (x_unit_5,)
+    x_unit_5 = X_test[4720]
+    model.predict_proba(x_unit_5)
 
 
 @app.cell
-def _(explainer, shap, shap_values, x_unit_5):
-    shap.force_plot(explainer.expected_value, shap_values[4720, :], x_unit_5, matplotlib=True)
-    return
+def _(X_test, explainer, shap, shap_values):
+    shap.force_plot(
+        explainer.expected_value,
+        shap_values[4720, :],
+        X_test[4720].to_numpy()[0],   # 1D array of feature values
+        feature_names=X_test.columns,
+        matplotlib=True,
+    )
 
 
 @app.cell(hide_code=True)
@@ -740,15 +712,12 @@ def _(mo):
     mo.md(r"""
     Retirons maintenant 60 secondes à cette observation.
     """)
-    return
 
 
 @app.cell
-def _(X_test, model):
-    x_unit_6 = X_test.loc[4720, :].copy()
-    x_unit_6['duration'] = x_unit_6['duration'] - 60
-    model.predict_proba([x_unit_6])
-    return
+def _(X_test, model, pl):
+    x_unit_6 = X_test[4720].with_columns(pl.col("duration") - 60)
+    model.predict_proba(x_unit_6)
 
 
 @app.cell(hide_code=True)
@@ -758,7 +727,6 @@ def _(mo):
 
     Ce qu'il faut retenir, c'est qu'il ne suffit pas de définir un seuil limite d'écart de probabilité en appliquant une perturbation $\varepsilon$ sans étudier au préalable l'observation qui va subir la transformation. Dans le premier exemple, la durée était très faible (seule 10 secondes), il était donc logique sur la probabilité de finaliser l'achat soit très faible. En revanche, le fait de rajouter 60 secondes pour cette session peut créer une observation que est pas ou très peu représentée dans l'échantillon : le modèle n'a rencontré que peu d'observations présentant ces caractéristiques.
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -772,7 +740,6 @@ def _(mo):
 
     Comme la méthode des k-méloide n'est pas encore disponible dans la librairie principale de scikit-learn, nous devrions la télécharger depuis les extras de scikit-learn. Cependant, elle possède un problème de compatibilité avec la nouvelle version de numpy, ce qui nous contraint à utiliser KMeans pour le moment. Les résultats du tests risquent d'être faussé.
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -780,7 +747,6 @@ def _(mo):
     mo.md(r"""
     Lançons un k-médoïde sur les observations de test.
     """)
-    return
 
 
 @app.cell
@@ -798,17 +764,16 @@ def _(mo):
     mo.md(r"""
     Récupérons les centres des clusters (les médoïdes) dans un DataFrame.
     """)
-    return
 
 
 @app.cell
-def _(X_test, centroids, pd):
-    X_prototypes = pd.DataFrame(
-        data=centroids,
-        columns=X_test.columns
+def _(X_test, centroids, pl):
+    X_prototypes = pl.DataFrame(
+        centroids,
+        schema=X_test.columns,
+        orient="row",
     )
     X_prototypes
-    return
 
 
 @app.cell(hide_code=True)
@@ -818,13 +783,11 @@ def _(mo):
 
     Calculons les probabilité associées.
     """)
-    return
 
 
 @app.cell
 def _(centroids, model):
     model.predict_proba(centroids)
-    return
 
 
 @app.cell(hide_code=True)
@@ -832,7 +795,6 @@ def _(mo):
     mo.md(r"""
     On se rend compte que toute les observations sont prédites dans la classe positive. Attention néanmoins, car ces données représentent uniquement un historique d'une journée, alors qu'en pratique, celles qui seront utilisées pour calibrer le modèle représentent un historique de 7 jours.
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -847,7 +809,6 @@ def _(mo):
 
     > ➡️ Lorsque ces tests sont réalisés avec succès, il faut maintenant conserver le modèle quelque part pour y accéder ultérieurement : c'est le rôle de <b>MLflow</b>.
     """)
-    return
 
 
 if __name__ == "__main__":
