@@ -1,6 +1,6 @@
 import marimo
 
-__generated_with = "0.20.2"
+__generated_with = "0.26.0"
 app = marimo.App()
 
 
@@ -26,7 +26,6 @@ def _(mo):
 
     <img src="https://media.giphy.com/media/l46CwEYnbFtFfjZNS/giphy.gif" />
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -58,7 +57,6 @@ def _(mo):
 
     Commençons par importer les librairies nécessaires aux fonctions que nous développerons.
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -66,7 +64,7 @@ def _(mo):
     mo.md(r"""
     ```
     import numpy as np
-    import pandas as pd
+    import polars as pl
 
     from collections.abc import Callable
 
@@ -83,7 +81,6 @@ def _(mo):
     warnings.filterwarnings('ignore')
     ```
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -101,7 +98,6 @@ def _(mo):
         override_schemas: dict[str, type]
     ```
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -116,7 +112,6 @@ def _(mo):
 
     Par exemple, l'hyper-paramètre `max_depth` doit être entier, mais un point de l'espace peut produire un flottant ($10.0$ au lieu de $10$). Dans ce cas, il faut forcer la conversion en entier pour éviter une erreur générée par LightGBM.
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -151,57 +146,77 @@ def _(mo):
     ]
     ```
     """)
-    return
 
 
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
     /// note
-    Si nous tentons de faire la suite en comparant directement le bon typage de notre classe via `"class"`, le `astral/ty` de astral nous reverra l'erreur suivante :
+    Si nous essayons de procéder en vérifiant directement le type de classe via `"class"`, `astral/ty` d'Astral renverra l'erreur suivante :
     ```
     Error at model_conf = next(m for m in MODELS if isinstance(instance, m["class"]))
     Argument to function `isinstance` is incorrect: Expected `type | UnionType | tuple[Divergent, ...]`, found `Unknown | str | <class 'LGBMClassifier'> | dict[Unknown | str, Unknown | str | int] | dict[Unknown | str, Unknown | <class 'int'>]` (ty invalid-argument-type)
     ```
 
-    Nous allons devoir créer une fonction qui vérifie le typage afin que faire taire cette erreur lancé par `ty`
+    Nous devrons créer une fonction utilitaire qui valide les types afin de faire disparaître cette erreur levée par `ty`.
+
+    Nous devons également créer un `Protocol` pour les méthodes des modèles. Nous utilisions `BaseEstimator`, qui peut ne pas contenir des méthodes comme `predict`, définies dans les sous-classes de `BaseEstimator`. C'est comparable à la création d'une interface pour un type générique en Scala/Java.
+
+    Commençons par ajouter le Protocol :
+    ```py
+    class PredictorEstimator(Protocol):
+        def fit(self, X: Any, y: Any = ..., **kwargs: Any) -> Self: ...
+        def predict(self, X: Any) -> Any: ...
+        def set_params(self, **params: Any) -> Self: ...
+        def get_params(self, deep: bool = True) -> dict[str, Any]: ...
+        def predict_proba(self, X: Any) -> Any: ...
+
+    E = TypeVar("E", bound=PredictorEstimator)
+    ```
     ///
     """)
-    return
 
 
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
+    Ensuite, nous allons ajouter le `get_model_config` que nous avons évoqué précédement.
+    """)
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r'''
     ```python
-    def get_model_config(instance: BaseEstimator) -> ModelSpec:
-        "\"\"Returns the configuration dictionary for the given model instance."\"\"
+    def get_model_config(instance: E) -> ModelSpec:
+        """
+        Returns the configuration dictionary for the given model instance.
+        """
         for model_spec in MODELS:
             model_cls: type = model_spec["model_class"]  # type: ignore (or guard below)
             if isinstance(model_cls, type) and isinstance(instance, model_cls):
                 return model_spec
         raise ValueError(f"Unsupported model: {type(instance)}")
     ```
-    """)
-    return
+    ''')
 
 
 @app.cell(hide_code=True)
 def _(mo):
-    mo.md(r"""
+    mo.md(r'''
     Bien que le pipeline d'entraînement du modèle ne possédera qu'un node, nous pouvons tout à fait créer plusieurs fonctions dans le fichier `nodes.py` qui vont être appelées par la fonction du node.
 
     Commençons par la première fonction `train_model`.
 
     ```py
     def train_model(
-        instance: BaseEstimator,
-        training_set: tuple[np.ndarray, np.ndarray],
+        instance: E,
+        training_set: tuple[pl.DataFrame, pl.DataFrame],
         params: dict[str, Any] | None = None,
-    ) -> BaseEstimator:
-        "\"\"
+    ) -> E:
+        """
         Trains a new instance of model with supplied training set and hyper-parameters.
-        "\"\"
+        """
         model_conf = get_model_config(instance)
         params = params or {}
 
@@ -210,13 +225,13 @@ def _(mo):
             if p in override_schemas:
                 params[p] = override_schemas[p](params[p])
 
-        model = clone(instance)
+        model: E = clone(instance)
         model.set_params(**params)
         model.fit(*training_set)
         return model
+
     ```
-    """)
-    return
+    ''')
 
 
 @app.cell(hide_code=True)
@@ -226,49 +241,48 @@ def _(mo):
 
     Voyons maintenant la deuxième fonction `optimize_hyp`.
     """)
-    return
 
 
 @app.cell(hide_code=True)
 def _(mo):
-    mo.md(r"""
+    mo.md(r'''
     ```py
     def optimize_hyp(
-        instance: BaseEstimator,
-        dataset: tuple[pd.DataFrame, pd.Series],
+        instance: E,
+        dataset: tuple[pl.DataFrame, pl.DataFrame],
         search_space: dict,
         metric: Callable[[Any, Any], float],
         max_evals: int = 40,
     ) -> dict:
-        "\"\"
+        """
         Trains model's instances on hyper-parameters search space and returns most accurate
         hyper-parameters based on eval set.
-        "\"\"
+        """
         X, y = dataset
 
         def objective(params):
             rep_kfold = RepeatedKFold(n_splits=4, n_repeats=1)
             scores_test = []
             for train_I, test_I in rep_kfold.split(X):
-                X_fold_train = X.iloc[train_I, :]
-                y_fold_train = y.iloc[train_I].values.flatten()
-                X_fold_test = X.iloc[test_I, :]
-                y_fold_test = y.iloc[test_I].values.flatten()
-                # On entraîne une instance du modèle avec les paramètres params
+                X_fold_train = X.gather(train_I)
+                y_fold_train = y.gather(train_I)
+                X_fold_test = X.gather(test_I)
+                y_fold_test = y.gather(test_I)
+                # Train a model instance with the parameters in params
                 model = train_model(
                     instance=instance,
                     training_set=(X_fold_train, y_fold_train),
                     params=params,
                 )
-                # On calcule le score du modèle sur le test
+                # Compute the model score on the test set
                 scores_test.append(metric(y_fold_test, model.predict(X_fold_test)))  # type: ignore[union-attr]
 
             return np.mean(scores_test)
 
         return fmin(fn=objective, space=search_space, algo=tpe.suggest, max_evals=max_evals)
+
     ```
-    """)
-    return
+    ''')
 
 
 @app.cell(hide_code=True)
@@ -280,52 +294,70 @@ def _(mo):
 
     Pour terminer, nous retournons le résultat de `fmin`, c'est-à-dire le jeu d'hyper-paramètres qui maximise la fonction `objective`.
 
-    Enfin, la dernière fonction `auto_ml`, qui sera utilisée par le node Kedro.
+    Enfin, voici la fonction finale `auto_ml`, qui sera utilisée par le nœud Kedro.
+
+    Mais d'abord, nous allons remplacer le type de sortie `dict[str, BaseEstimator]` par `AutoMLResult` :
+
+    ```py
+    class AutoMLResult(TypedDict):
+        model: PredictorEstimator
+        mlflow_run_id: str
+        mlflow_model_uri: str
+    ```
+
+    Comme nous pouvons entraîner plusieurs modèles, nous avons également besoin d'un type spécifique pour gérer plusieurs métriques de modèles à la fois. C'est le rôle de `TrainedModel` :
+
+    ```py
+    class TrainedModel(TypedDict):
+        model: PredictorEstimator
+        name: str
+        params: dict[str, Any]
+        score: float
+    ```
     """)
-    return
 
 
 @app.cell(hide_code=True)
 def _(mo):
-    mo.md(r"""
+    mo.md(r'''
     ```py
-     def auto_ml(
-        X_train: np.ndarray,
-        y_train: np.ndarray,
-        X_test: np.ndarray,
-        y_test: np.ndarray,
-        max_evals: int = 40
-    ) -> dict[str, BaseEstimator]:
-        \"\"\"
+    def auto_ml(
+        X_train: pl.DataFrame,
+        y_train: pl.DataFrame,
+        X_test: pl.DataFrame,
+        y_test: pl.DataFrame,
+        max_evals: int = 40,
+    ) -> AutoMLResult:
+        """
         Runs training of multiple model instances and select the most accurated based on objective function.
-        \"\"\"
-        X = pd.concat((X_train, X_test))
-        y = pd.concat((y_train, y_test))
+        """
+        X = pl.concat((X_train, X_test))
+        y = pl.concat((y_train, y_test))
 
-        opt_models = []
+        opt_models: list[TrainedModel] = []
+
         for model_specs in MODELS:
             # Finding best hyper-parameters with bayesian optimization
             optimum_params = optimize_hyp(
-                model_specs["class"](),
+                model_specs["model_class"](),
                 dataset=(X, y),
                 search_space=model_specs["params"],
-                metric=lambda x, y: -f1_score(x, y),
+                metric=lambda x, z: -f1_score(x, z), # We avoid any y defined elsewhere globally by setting it by z.
                 max_evals=max_evals
             )
-            print("done")
             # Training the supposed best model with found hyper-parameters
             model = train_model(
-                model_specs["class"](),
+                model_specs["model_class"](),
                 training_set=(X_train, y_train),
                 params=optimum_params,
             )
             opt_models.append(
-                {
-                    "model": model,
-                    "name": model_specs["name"],
-                    "params": optimum_params,
-                    "score": f1_score(y_test, model.predict(X_test)),
-                }
+                TrainedModel(
+                    model=model,
+                    name=model_specs["name"],
+                    params=optimum_params,
+                    score=float(f1_score(y_test, model.predict(X_test))),
+                )
             )
 
         # In case we have multiple models
@@ -333,14 +365,13 @@ def _(mo):
         return dict(model=best_model)
 
     ```
-    """)
-    return
+    ''')
 
 
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    Il s'agit simplement d'une exéuction séquencée en plusieurs étapes. Pour chaque modèle candidat que l'on souhaite optimiser, il y a trois étapes.
+    Il s'agit simplement d'une exécution séquencée en plusieurs étapes. Pour chaque modèle candidat que l'on souhaite optimiser, il y a trois étapes.
 
     - On détermine les hyper-paramètres optimaux avec `optimize_hyp` sur la base d'apprentissage $(X, y)$.
     - Une fois les hyper-paramètres optimaux trouvés, une instance du modèle est calibré avec ces derniers sur le sous-échantillon d'entraînement.
@@ -350,7 +381,6 @@ def _(mo):
 
     Pour terminer, on tourne le meilleur modèle parmi tous les modèles optimisés.
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -394,7 +424,6 @@ def _(mo):
         ])
     ```
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -404,7 +433,6 @@ def _(mo):
 
     On installera les packages nécessaires avec `uv add lightgbm hyperopt` en vérifiant que l'on soit bien dans l'environnement virtuel.
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -416,7 +444,6 @@ def _(mo):
     uv run kedro run --pipeline training
     ```
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -428,12 +455,11 @@ def _(mo):
 
     ![alt](public/kedro3.png)
     """)
-    return
 
 
 @app.cell(hide_code=True)
 def _(mo):
-    mo.md(r"""
+    mo.md(r'''
     ## Pipeline de chargement
 
     Dans le pipeline `processing`, on suppose que le jeu de données `primary.csv` existe déjà. Or, il s'agit pour l'instant du jeu de données **de l'échantillon**, et non de celui calculé sur un historique de 7 jours. Nous devons au préalable créer un troisième pipeline qui interviendra en tout premier.
@@ -453,9 +479,9 @@ def _(mo):
 
 
     def load_csv_from_bucket(project: str, bucket_path: str) -> pd.DataFrame:
-        "\"\"
+        """
         Loads multiple CSV files from bucket (as generated from Spark).
-        "\"\"
+        """
         storage_client = storage.Client()
         bucket_name = bucket_path.split("/")[0]
         folder = "/".join(bucket_path.split("/")[1:]) + "/part-"
@@ -473,6 +499,38 @@ def _(mo):
             li.append(df)
 
         df = pd.concat(li, axis=0, ignore_index=True)
+        return df
+    ```
+
+    A vérifier si la version polars utilise bien Google API en caché avec le snipset suivant
+
+    ```py
+    # nodes.py
+    import polars as pl
+
+
+    def load_csv_from_bucket(
+        project: str,
+        bucket_path: str,
+        pattern: str = "part-*.csv",
+    ) -> pl.DataFrame:
+        """
+        Load multiple CSV files from a GCS bucket (as generated by Spark).
+        bucket_path = 'my-bucket/some/folder'
+        """
+        uri = f"gs://{bucket_path.strip('/')}/{pattern}"
+
+        df = pl.scan_csv(
+            uri,
+            separator=",",
+            raise_if_empty=False,
+            infer_schema_length=10_000,
+            missing_columns="insert",
+            storage_options={"project_id": project},  # optional; see notes
+        ).collect()
+
+        if df.width == 0:
+            raise FileNotFoundError(f"No files matching {pattern} at {uri}")
         return df
     ```
 
@@ -501,8 +559,7 @@ def _(mo):
             ]
         )
     ```
-    """)
-    return
+    ''')
 
 
 @app.cell(hide_code=True)
@@ -517,7 +574,6 @@ def _(mo):
     gcs_primary_folder: "<NOM_DU_BUCKET>/primary.csv"
     ```
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -559,7 +615,6 @@ def _(mo):
 
     6. Créer une clée d'authentification pour le PC Local
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -589,7 +644,6 @@ def _(mo):
 
     Il reste maintenant à spécifier le chemin d'accès à la clé du compte de service dans la variable d'environnement `GOOGLE_APPLICATION_CREDENTIALS`. À noter que cette manipulation sera nécessaire **lorsque l'on démarre un nouveau terminal**.
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -605,7 +659,6 @@ def _(mo):
     set GOOGLE_APPLICATION_CREDENTIALS=conf/local/service-account.json
     ```
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -625,7 +678,6 @@ def _(mo):
 
     ![](public/pipeline_ml4.png)
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -633,7 +685,6 @@ def _(mo):
     mo.md(r"""
     ## Linting et Refactoring
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -645,7 +696,6 @@ def _(mo):
     uv add --dev ruff
     ```
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -656,7 +706,6 @@ def _(mo):
     line-length = 120
     ```
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -699,7 +748,6 @@ def _(mo):
 
     Il faudra ensuite pousser le code local vers le dépôt distant. Et tout ceci peut être réalisé avec `pre-commit`.
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -707,7 +755,6 @@ def _(mo):
     mo.md(r"""
     ### Pre-commit
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -718,7 +765,6 @@ def _(mo):
     uv add pre-commit
     ```
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -787,7 +833,6 @@ def _(mo):
     git push
     ```
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -801,7 +846,6 @@ def _(mo):
     - Ensuite, nous avons combiné une partie des pipelines (encodage et entraînement) en un seul.
     - Pour finir, nous avons appliqué les bonnes pratiques de développement en vérifiant les codes Python avec la norme PEP 8.
     """)
-    return
 
 
 if __name__ == "__main__":
