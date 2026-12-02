@@ -1,6 +1,6 @@
 import marimo
 
-__generated_with = "0.20.2"
+__generated_with = "0.25.2"
 app = marimo.App()
 
 
@@ -23,6 +23,7 @@ def _(mo):
         <li>Découvrir la norme PEP 8 du langage Python</li>
         <li>Effectuer une analyse statique de code avec <code>ruff</code></li>
         <li>Utiliser un formateur de code avec <code>ruff</code></li>
+        <li>Se familiariser avec l'analyseur syntaxe de <code>ty</code></li>
     </ul>
     </blockquote>
 
@@ -576,6 +577,40 @@ def _(Any, Callable, LGBMClassifier, TypedDict, hp):
             },
         }
     ]
+    return
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    On remarque également pour les modèles à base de `BaseEstimator`, les méthodes de scikit-learn / LightGBM ne sont pas reconnus au typing mais ne pose aucun problème à l'éxecution du train.
+
+    Nous allons créer un `Protocol` annonçant que les fonctions utilisés sont disponible uniquement à l'éxecution du programme. C'est comme les interfaces avec les types génériques en Java, mais cette fois-ci sous Python.
+
+    ```py
+
+    from typing import Any, TypedDict, Protocol, Self, TypeVar, cast
+
+    class PredictorEstimator(Protocol):
+        def fit(self, X: Any, y: Any = ..., **kwargs: Any) -> Self: ...
+        def predict(self, X: Any) -> Any: ...
+        def set_params(self, **params: Any) -> Self: ...
+        def get_params(self, deep: bool = True) -> dict[str, Any]: ...
+        def predict_proba(self, X: Any) -> Any: ...
+
+    E = TypeVar("E", bound=PredictorEstimator)
+    ```
+
+    Nous avons donc la méthode `get_model_config` et `train_model` qui vont changer de signature:
+    ```py
+    def get_model_config(instance: E) -> ModelSpec:
+    def train_model(
+        instance: E,
+        training_set: tuple[pl.DataFrame, pl.DataFrame],
+        params: dict[str, Any] | None = None,
+    ) -> E:
+    ```
+    """)
     return
 
 
