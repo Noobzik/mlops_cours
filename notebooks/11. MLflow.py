@@ -1,6 +1,6 @@
 import marimo
 
-__generated_with = "0.20.2"
+__generated_with = "0.26.0"
 app = marimo.App()
 
 
@@ -26,7 +26,6 @@ def _(mo):
     </ul>
     </blockquote>
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -54,42 +53,27 @@ def _(mo):
 
     Hormis le composant *Projects*, qui est remplacé par l'utilisation de Kedro, nous utiliserons tous les composants de MLflow pour gérer efficacement le cycle de vie des modèles.
 
-    Pour installer MLflow en local, il suffit juste d'exécuter `uv add mlflow` dans le terminal.
-    """)
-    return
+    Pour installer MLflow en local, il suffit juste d'exécuter
 
-
-@app.cell(hide_code=True)
-def _(mo):
-    mo.md(r"""
-    /// danger | Mise en garde, MLflow et UV !
-
-    Depuis la version 3.1.0 de MLFlow, il y a un bug d'exécution de MLFlow avec UV. Ils ont fait une refactorisation du fonctionnement des tâches annexes cron-job via Huey.
-
-    Comme ils ont mal fait la refacto et qu'il veulent absolument rester en pip natif, la version que nous utiliserons sera la 3.0.1.
-
-    Pour installer une version spécifique de mlflow nous utiliserons la commande suivante :
     ```
-    uv pip install "mlflow==3.0.1"
+    uv add mlflow
     ```
 
-    Vous pouvez suivre l'évolution du problème ici : https://github.com/mlflow/mlflow/issues/21062
-    ///
+    dans le terminal.
     """)
-    return
 
 
 @app.cell
 def _():
     import os
     import numpy as np
-    import pandas as pd
+    import polars as pl
     import matplotlib.pyplot as plt
     import matplotlib.ticker as mtick
     import seaborn as sns
     import mlflow
     import mlflow.sklearn
-    from lightgbm.sklearn import LGBMClassifier  # Wrapper pour scikit-learn
+    from lightgbm.sklearn import LGBMClassifier  # Wrapper for scikit-learn
     from mlflow.models import infer_signature
     from sklearn.metrics import (
         f1_score,
@@ -97,20 +81,26 @@ def _():
         precision_recall_curve,
     )
 
-    # Mettez le chemin de votre kedro local ici, nous allons lancer les cellules pour la suite
-    path_kedro = "/Users/noobzik/Documents/Kaggle/purchase-predict/"
-    X_train = pd.read_csv(
-        os.path.expanduser(path_kedro + "data/05_model_input/X_train.csv")
+    # Put the path to your local kedro project here, we will run the cells for the rest
+    # path_kedro = "/Users/noobzik/Documents/github/purchase_predict"
+    # base = os.path.expanduser(path_kedro + "data/05_model_input/")
+    base = os.path.expanduser("data/")
+    int_columns = [
+        "product_id", "brand", "num_views_session", "num_views_product",
+        "category", "sub_category", "hour", "minute", "weekday",
+        "duration", "num_prev_sessions", "num_prev_product_views",
+    ]
+
+    X_train = (
+        pl.read_csv(base + "X_train.csv")
+        .with_columns(pl.col(int_columns).cast(pl.Float64))
     )
-    X_test = pd.read_csv(
-        os.path.expanduser(path_kedro + "data/05_model_input/X_test.csv")
+    X_test = (
+        pl.read_csv(base + "X_test.csv")
+        .with_columns(pl.col(int_columns).cast(pl.Float64))
     )
-    y_train = pd.read_csv(
-        os.path.expanduser(path_kedro + "data/05_model_input/y_train.csv")
-    ).values.flatten()
-    y_test = pd.read_csv(
-        os.path.expanduser(path_kedro + "data/05_model_input/y_test.csv")
-    ).values.flatten()
+    y_train = pl.read_csv(base + "y_train.csv").to_series()
+    y_test = pl.read_csv(base + "y_test.csv").to_series()
     return (
         LGBMClassifier,
         PrecisionRecallDisplay,
@@ -129,24 +119,8 @@ def _():
 
 
 @app.cell
-def _(X_test, X_train):
-    int_columns = [
-        "product_id",
-        "brand",
-        "num_views_session",
-        "num_views_product",
-        "category",
-        "sub_category",
-        "hour",
-        "minute",
-        "weekday",
-        "duration",
-        "num_prev_sessions",
-        "num_prev_product_views",
-    ]
-    X_train[int_columns] = X_train[int_columns].astype("float64")
-    X_test[int_columns] = X_test[int_columns].astype("float64")
-    # Hyper-paramètres des modèles
+def _():
+    # Model hyperparameters
     hyp_params = {
         "num_leaves": 60,
         "min_child_samples": 10,
@@ -162,7 +136,6 @@ def _(mo):
     mo.md(r"""
     Pour lancer le serveur de MLFlow (surtout ne pas l'executer dans ce notebook, mais en dehors du notebook)
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -172,7 +145,6 @@ def _(mo):
     mlflow server --default-artifact-root ./mlruns
     ```
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -180,7 +152,6 @@ def _(mo):
     mo.md(r"""
     Nous allons ensuite lancer un *experiment* sous MLflow. Pour cela, créons une nouvelle expérience que l'on nommera `purchase_predict`.
     """)
-    return
 
 
 @app.cell
@@ -190,30 +161,44 @@ def _(
     X_train,
     f1_score,
     hyp_params,
-    infer_signature,
     mlflow,
     y_test,
     y_train,
 ):
-    # Identification de l'interface MLflow
+    # Identify the MLflow interface
     mlflow.set_tracking_uri("http://127.0.0.1:5000")
     mlflow.set_experiment("purchase_predict")
+
+    from mlflow.models import ModelSignature
+    from mlflow.types import Schema, ColSpec
+
     with mlflow.start_run() as run:
         model = LGBMClassifier(**hyp_params, objective="binary", verbose=-1)
         model.fit(X_train, y_train)
         score = f1_score(y_test, model.predict(X_test))
+
         mlflow.log_params(hyp_params)
         mlflow.log_metric("f1", score)
-        print(mlflow.get_artifact_uri())
-        signature = infer_signature(
-            X_train, model.predict(X_train)
-        )  # On calcule le score du modèle sur le test
-        input_example = X_test.iloc[0:1].copy()
-        mlflow.log_artifact("data/04_feature/transform_pipeline.pkl")
-        mlflow.sklearn.log_model(
-            model, "model", signature=signature, input_example=input_example
-        )  # Inférer la signature du modèle
-    return (run,)
+
+        # Signature built from the Polars schema
+        signature = ModelSignature(
+            inputs=mlflow.data.from_polars(X_train).schema,
+            outputs=Schema([ColSpec("long")]),
+        )
+
+        # Dict of lists: MLflow converts it to pandas internally
+        input_example = X_test.head(1).to_dict(as_series=False)
+
+        mlflow.log_artifact("data/transform_pipeline.pkl")
+        mlflow.lightgbm.log_model(
+            model,
+            name="model",
+            signature=signature,
+            input_example=input_example,
+        )
+
+        print(run.info.run_id)
+    return ColSpec, ModelSignature, Schema, run
 
 
 @app.cell(hide_code=True)
@@ -235,7 +220,6 @@ def _(mo):
 
     À noter qu'il est également possible de récupérer l'historique des modèles entraînés.
     """)
-    return
 
 
 @app.cell
@@ -245,7 +229,24 @@ def _(run):
     client = MlflowClient(tracking_uri="http://127.0.0.1:5000")
 
     client.get_metric_history(run.info.run_id, key="f1")
-    return
+    return (client,)
+
+
+@app.cell
+def _(client, run):
+    # Model history: search the logged models of the experiment
+    exp_id = run.info.experiment_id
+    models = client.search_logged_models(experiment_ids=[exp_id])
+    return (exp_id,)
+
+
+@app.cell
+def _(client, exp_id, mlflow):
+    _models = client.search_logged_models(experiment_ids=[exp_id])
+    model_id = _models[0].model_id 
+    # Reload a given model
+    _model = mlflow.pyfunc.load_model(f"models:/{model_id}")
+    # or: mlflow.pyfunc.load_model(info.model_uri)
 
 
 @app.cell(hide_code=True)
@@ -253,18 +254,19 @@ def _(mo):
     mo.md(r"""
     Pour utiliser efficacement MLflow, il faut architecturer le code source afin qu'il soit ré-utilisable et facilement manipulable par les Data Scientists.
     """)
-    return
 
 
 @app.cell
 def _(
+    ColSpec,
     LGBMClassifier,
+    ModelSignature,
     PrecisionRecallDisplay,
+    Schema,
     X_test,
     X_train,
     f1_score,
     hyp_params,
-    infer_signature,
     mlflow,
     mtick,
     os,
@@ -288,8 +290,8 @@ def _(
         plt.close()
 
 
-    def train_model_local(params):
-
+    def train_model(params):
+        mlflow.set_experiment("purchase_predict")
         with mlflow.start_run() as run:
             model = LGBMClassifier(**params, objective="binary", verbose=-1)
             model.fit(X_train, y_train)
@@ -303,15 +305,24 @@ def _(
                 os.path.expanduser("data/pr_curve.png"), artifact_path="plots"
             )
 
-            # Inférer la signature du modèle
-            signature = infer_signature(X_train, model.predict(X_train))
-            input_example = X_test.iloc[0:1].copy()
+            # Infer the model signature
 
-            mlflow.sklearn.log_model(
-                model, "model", signature=signature, input_example=input_example
+            signature = ModelSignature(
+                inputs=mlflow.data.from_polars(X_train).schema,
+                outputs=Schema([ColSpec("long")]),
             )
 
-    return (save_pr_curve,)
+            # Dict of lists: MLflow converts it to pandas internally
+            input_example = X_test.head(1).to_dict(as_series=False)
+
+            mlflow.lightgbm.log_model(
+                model,
+                name="model",
+                signature=signature,
+                input_example=input_example,
+            )
+
+    return save_pr_curve, train_model
 
 
 @app.cell(hide_code=True)
@@ -321,7 +332,6 @@ def _(mo):
 
     Chaque appel de la fonction `train_model` va donc entraîner un modèle LightGBM, en calculer des métriques, des graphiques et envoyer le résultats sous forme de run sur MLflow.
     """)
-    return
 
 
 @app.cell
@@ -329,7 +339,6 @@ def _(hyp_params, train_model):
     train_model({**hyp_params, **{"n_estimators": 200, "learning_rate": 0.05}})
     train_model({**hyp_params, **{"n_estimators": 500, "learning_rate": 0.025}})
     train_model({**hyp_params, **{"n_estimators": 1000, "learning_rate": 0.01}})
-    return
 
 
 @app.cell(hide_code=True)
@@ -343,7 +352,6 @@ def _(mo):
 
     ![alt](public/mlflow4.png)
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -372,7 +380,6 @@ def _(mo):
 
     N'oubliez pas d'autoriser le trafic HTTP et HTTPS pour le besoin de ce TP.
     """)
-    return
 
 
 app._unparsable_cell(
@@ -385,7 +392,7 @@ app._unparsable_cell(
     uv pip install mlflow google-cloud-storage
     ```
     """,
-    name="_"
+    name="_",
 )
 
 
@@ -402,14 +409,13 @@ def _(mo):
 
     Pour s'assurer de la bonne exécution de MLflow, il est préférable de créer un `systemd` plutôt que de lancer MLflow en arrière plan depuis le terminal.
     """)
-    return
 
 
 app._unparsable_cell(
     r"""
     sudo nano /etc/systemd/system/mlflow.service
     """,
-    name="_"
+    name="_",
 )
 
 
@@ -419,7 +425,6 @@ def _(mo):
     - Il faut penser à modifier le nom du bucket `gs://<name-user>/mlflow`
     - Ainsi que le nom du ExecStart
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -440,7 +445,6 @@ def _(mo):
     WantedBy=multi-user.target
     ```
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -456,7 +460,6 @@ def _(mo):
     - Si vous deviez ré-installer `mlflow`, supprimez le document `sudo rm /mlflow.db`
     Elle se trouve à la racine du disque.
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -464,14 +467,13 @@ def _(mo):
     mo.md(r"""
     La dernière étape consiste à activer le service et à l'exécuter. Avec `daemon-reload`, nous activons le service MLflow.
     """)
-    return
 
 
 app._unparsable_cell(
     r"""
     sudo systemctl daemon-reload
     """,
-    name="_"
+    name="_",
 )
 
 
@@ -480,14 +482,13 @@ def _(mo):
     mo.md(r"""
     Toujours dans la gestion des services Cloud, il faut appréhender le cas d'un redémarrage de la VM et relancer automatiquement le service MLflow au démarrage.
     """)
-    return
 
 
 app._unparsable_cell(
     r"""
     sudo systemctl enable mlflow
     """,
-    name="_"
+    name="_",
 )
 
 
@@ -496,14 +497,13 @@ def _(mo):
     mo.md(r"""
     Puis on lance le service.
     """)
-    return
 
 
 app._unparsable_cell(
     r"""
     sudo systemctl start mlflow
     """,
-    name="_"
+    name="_",
 )
 
 
@@ -514,7 +514,6 @@ def _(mo):
 
     Ajoutons la clé JSON que nous avons téléchargé, vers le dossier data
     """)
-    return
 
 
 @app.cell
@@ -530,7 +529,6 @@ def _(mo):
     mo.md(r"""
     Pour spécifier vers quel serveur nous allons envoyer les artifacts et le modèle, il faut spécifier le nom de domaine ou l'adresse IP avec `set_tracking_uri`.
     """)
-    return
 
 
 @app.cell
@@ -544,7 +542,7 @@ def _(mlflow, os):
     # Authentification à Google Cloud avec la clé correspondant au compte de service MLflow
     # Nouvel URI de l'interface MLflow
     client = storage.Client()  # Mettez l'adresse de Google Compute Engine ici
-    return
+    return (client,)
 
 
 @app.cell(hide_code=True)
@@ -552,7 +550,6 @@ def _(mo):
     mo.md(r"""
     Créons une nouvelle expérience sur le serveur MLflow et exécutons un *run*.
     """)
-    return
 
 
 @app.cell
@@ -600,13 +597,11 @@ def _(mo):
     mo.md(r"""
     Dorénavant, toutes les exécutions seront envoyés sur le serveur contenant MLflow et les artifacts stockés dans le bucket associé.
     """)
-    return
 
 
 @app.cell
 def _(hyp_params, train_model):
     train_model({**hyp_params, **{"n_estimators": 200, "learning_rate": 0.05}})
-    return
 
 
 @app.cell(hide_code=True)
@@ -614,7 +609,6 @@ def _(mo):
     mo.md(r"""
     Et voilà ! L'interface MLflow devrait à présent afficher le modèle stocké sur Google Storage.
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -629,7 +623,6 @@ def _(mo):
 
     > ➡️ Maintenant que nous avons notre modèle de Machine Learning et un versioning de modèle, nous pouvons mettre en place une API pour exposer le modèle.
     """)
-    return
 
 
 if __name__ == "__main__":
