@@ -1,6 +1,6 @@
 import marimo
 
-__generated_with = "0.19.9"
+__generated_with = "0.26.0"
 app = marimo.App()
 
 
@@ -16,7 +16,6 @@ def _(mo):
     mo.md(r"""
     # 5. Validation et interprétabilité
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -33,7 +32,6 @@ def _(mo):
 
     <img src="https://media.giphy.com/media/uvoECTG2uCTrG/giphy.gif" />
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -43,7 +41,6 @@ def _(mo):
 
     Les premiers objectifs de la validation permettent de s'assurer que le modèle calibré respecte bien certaines contraintes qui ne sont pas uniquement liées aux performances ou au score.
     """)
-    return
 
 
 @app.cell
@@ -52,7 +49,7 @@ def _():
     import joblib
 
     import numpy as np
-    import pandas as pd
+    import polars as pl
 
     import matplotlib.pyplot as plt
     import matplotlib.ticker as mtick
@@ -61,13 +58,14 @@ def _():
     sns.set_theme()
 
     model = joblib.load(os.path.expanduser("data/model.pkl"))
-    X_train = pd.read_csv(os.path.expanduser("data/X_train.csv"))
-    X_test = pd.read_csv(os.path.expanduser("data/X_test.csv"))
-    y_train = pd.read_csv(os.path.expanduser("data/y_train.csv")).values.flatten()
-    y_test = pd.read_csv(os.path.expanduser("data/y_test.csv")).values.flatten()
+    X_train = pl.read_csv(os.path.expanduser("data/X_train.csv"))
+    X_test = pl.read_csv(os.path.expanduser("data/X_test.csv"))
+    y_train = pl.read_csv(os.path.expanduser("data/y_train.csv")).to_series(0)
+    y_test = pl.read_csv(os.path.expanduser("data/y_test.csv")).to_series(0)
+
 
     y_prob = model.predict_proba(X_test)
-    return X_test, model, mtick, np, pd, plt, sns, y_prob, y_test
+    return X_test, model, mtick, np, pl, plt, sns, y_prob, y_test
 
 
 @app.cell(hide_code=True)
@@ -79,7 +77,6 @@ def _(mo):
 
     Pour mieux visualiser ce phénomène, il est courant de représenter les densités des deux classes sur un grahique. On affiche deux histogrammes, qui correspondent aux observations prédites positivement et négativement.
     """)
-    return
 
 
 @app.cell
@@ -95,12 +92,11 @@ def _(mtick, np, plt, sns, y_prob, y_test):
     plt.axvline(np.mean(y_prob[y_test == 1, 1]), 0, 1, linestyle="-", color="darkorange", label="Mean Class 1")
 
     plt.legend()
-    plt.xlabel("Predicted probabilites")
+    plt.xlabel("Predicted probabilities")
     plt.gca().xaxis.set_major_formatter(mtick.PercentFormatter(1, 0))
     plt.xlim(-0.05, 1.05)
     plt.title("Density Chart", fontsize=16)
     plt.show()
-    return
 
 
 @app.cell(hide_code=True)
@@ -108,7 +104,6 @@ def _(mo):
     mo.md(r"""
     Pour rappel, nous avions déjà calculé la courbe de calibration du modèle.
     """)
-    return
 
 
 @app.cell
@@ -122,13 +117,12 @@ def _(X_test, model, mtick, plt, y_test):
     plt.plot([0, 1], [0, 1], "k--", label="Perfectly calibrated", alpha=0.6)
     plt.plot(mean_predicted_value, fraction_of_positives, "s-", label="Model")
     plt.ylabel("Fraction of positives")
-    plt.xlabel("Predicted probabilites")
+    plt.xlabel("Predicted probabilities")
     plt.legend()
     plt.gca().xaxis.set_major_formatter(mtick.PercentFormatter(1, 0))
     plt.gca().yaxis.set_major_formatter(mtick.PercentFormatter(1, 0))
     plt.title("Calibration Curve")
     plt.show()
-    return
 
 
 @app.cell(hide_code=True)
@@ -138,7 +132,6 @@ def _(mo):
 
     En soit, ce graphe ne bloque pas la validation du modèle, elle traduit simplement de manière visuelle que le modèle a plus de difficultés à prédire avec une forte confiance des probabilités basses.
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -148,7 +141,6 @@ def _(mo):
 
     La courbe ROC (eceiver Operating Characteristic) trace la courbe de la sensibilité du modèle en fonction de sa spécifité. En d'autres termes, il s'agit de tracer l'évolution du taux de vrais positifs en fonction du taux de faux positifs.
     """)
-    return
 
 
 @app.cell
@@ -168,7 +160,6 @@ def _(X_test, model, mtick, plt, y_test):
     plt.gca().yaxis.set_major_formatter(mtick.PercentFormatter(1, 0))
     plt.title("ROC Curve", fontsize=16)
     plt.legend(loc="lower right")
-    return
 
 
 @app.cell(hide_code=True)
@@ -178,7 +169,6 @@ def _(mo):
 
     Une autre courbe également utilisée est la courbe PR (precision/recall), qui elle va tracer l'évolution de la précision en fonction du rappel.
     """)
-    return
 
 
 @app.cell
@@ -192,7 +182,6 @@ def _(X_test, model, mtick, plt, y_test):
     plt.gca().xaxis.set_major_formatter(mtick.PercentFormatter(1, 0))
     plt.gca().yaxis.set_major_formatter(mtick.PercentFormatter(1, 0))
     plt.show()
-    return
 
 
 @app.cell(hide_code=True)
@@ -206,7 +195,6 @@ def _(mo):
 
     Si l'on ne s'intéresse pas à la **spécificité**, alors la courbe PR peut être intéressante à interpréter. Dans le cas contraire, la courbe ROC pourra fournir plus d'informations.
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -247,6 +235,8 @@ def _(mo):
     En revanche, les modèles qui permettent d'atteindre des performances plus élevées, sont également plus difficilement interprétables. Le modèle XGBoost est construit de manière récursive, et chaque arbre dépends des précédents. Pour expliquer la prédiction d'une observation $x$, il est nécessaire de calculer la sortie de chaque arbre, en sachant que les prédicteurs faibles ne cherchent plus à modéliser la variable réponse, mais les pseudo-résidus. C'est la multiplicité des arbres (associée à d'éventuels arbres profonds) qui rend la compréhension du comportement du modèle quasi-impossible.
 
     Ainsi, au cours des dernières années, la recherche académique s'est penchée sur des méthodes d'interprétabilité afin de pouvoir expliquer le comportement et les prédictions des algorithmes. Deux types de méthodes ont été développées.
+
+    Cependant, les dernières recherches (2026) atteignent 98% de classification globale https://huggingface.co/spaces/Bekhouche/ImageNet-1k_leaderboard
 
     ### Méthode agnostiques
 
@@ -311,7 +301,6 @@ def _(mo):
 
     Avec $\phi_0$ la moyenne des valeurs de Shapley pour la classe positive. Les valeurs de Shapley vont être stockées dans la variable `shap_values`.
     """)
-    return
 
 
 @app.cell
@@ -320,7 +309,7 @@ def _(X_test, model):
 
     # L'objet Explainer
     explainer = shap.TreeExplainer(model)
-    X_shap = X_test.copy()
+    X_shap = X_test.clone()
     # On récupère les valeurs de Shapley dans la matrice (pour la proba positive)
     shap_values = explainer.shap_values(X_shap)
     return X_shap, explainer, shap, shap_values
@@ -329,48 +318,42 @@ def _(X_test, model):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    /// attention |
-    Au 8 février 2026, `numba`, un paquet dont dépend `shap` n'est pas compatible avec la dernière version de Numpy 2.4.
-
-    Cependant, une version Release Candidate est sortie `0.64.0rc1`. Vérifiez que la version 0.64 est sortie, sinon utilisez les version release candidate.
-
-    Vous pouvez suivre l'évolution dans ce Git [issue](https://github.com/numba/numba/issues/10263) de la communauté
-    ///
-    """)
-    return
-
-
-@app.cell(hide_code=True)
-def _(mo):
-    mo.md(r"""
     Pour interpréter plus facilement les valeurs de Shapley d'une observation, nous allons décomposer chaque variable sur un diagramme en bâtons.
     """)
-    return
 
 
 @app.cell
-def _(X_shap, explainer, np, pd, plt, shap_values, sns):
-    # Cette fonction permet d'afficher les valeurs de Shapley sous forme de diagramme en bâtons
+def _(X_shap, explainer, np, pl, plt, shap_values, sns):
+    # Function to display Shapley values as a bar chart
     def plot_shapley_values(index):
-        shap_df = pd.DataFrame.from_dict({
-            'Variable': X_shap.columns + " (" + X_shap.iloc[0, :].values.astype(str) + ")",
-            'Valeur de Shapley': shap_values[index, :]
-        })
+        feature_labels = [
+            f"{column} ({value})"
+            for column, value in zip(X_shap.columns, X_shap.row(0))
+        ]
 
-        # Pour rappel, la prédiction est égale à la somme des valeurs de Shapley + la valeur moyenne
-        prob = explainer.expected_value + shap_df['Valeur de Shapley'].sum()
+        shap_df = pl.DataFrame(
+            {
+                "Feature": feature_labels,
+                "Shapley Value": shap_values[index, :],
+            }
+        ).sort("Shapley Value", descending=True)
+
+        # Reminder: prediction equals the sum of Shapley values + expected value
+        prob = explainer.expected_value + shap_df['Shapley Value'].sum()
         prob = 1 / (1 + np.exp(-prob))
 
         plt.figure(figsize=(13,10))
+        # Using to_list prevent us to convert to pandas API
         sns.barplot(
-            y='Variable',
-            x='Valeur de Shapley',
-            data=shap_df.sort_values('Valeur de Shapley', ascending=False)
+            y=shap_df['Feature'].to_list(),
+            x=shap_df['Shapley Value'].to_list(),
         )
         plt.title(
-            "Probabilité : {:2.2f}%".format(prob * 100),
+            "Probability: {:2.2f}%".format(prob * 100),
             fontsize=18
         )
+        plt.xlabel("Shapley Value")
+        plt.ylabel("Feature")
         plt.yticks(fontsize=13)
         plt.show()
 
@@ -385,13 +368,11 @@ def _(mo):
 
     Prenons un autre utilisateur.
     """)
-    return
 
 
 @app.cell
 def _(plot_shapley_values):
     plot_shapley_values(1)
-    return
 
 
 @app.cell(hide_code=True)
@@ -401,13 +382,11 @@ def _(mo):
 
     Dans certains cas, il est possible d'interpréter globalement en affichant les valeurs de Shapley de chaque variable et de chaque observation. La variation de couleur indique si la variable a une grande valeur ou non.
     """)
-    return
 
 
 @app.cell
 def _(X_shap, shap, shap_values):
-    shap.summary_plot(shap_values, X_shap, plot_size=0.8)
-    return
+    shap.summary_plot(shap_values, X_shap.to_numpy(order="c"), feature_names=X_shap.columns, plot_size=0.8)
 
 
 @app.cell(hide_code=True)
@@ -417,13 +396,12 @@ def _(mo):
 
     Regardons en détail les valeurs de Shapley uniquement pour la variable `product_id`.
     """)
-    return
 
 
 @app.cell
 def _(X_shap, shap, shap_values):
-    shap.dependence_plot("product_id", shap_values, X_shap, interaction_index=None)
-    return
+    shap.dependence_plot("product_id", shap_values, X_shap.to_numpy(order="c"),
+        feature_names=X_shap.columns, interaction_index=None)
 
 
 @app.cell(hide_code=True)
@@ -435,13 +413,12 @@ def _(mo):
         La valeur de Shapley ne représente pas une probabilité ! Il s'agit du calcul avant le passage par la fonction logistique.
     </div>
     """)
-    return
 
 
 @app.cell
 def _(X_shap, shap, shap_values):
-    shap.dependence_plot("hour", shap_values, X_shap, interaction_index=None)
-    return
+    shap.dependence_plot("hour", shap_values, X_shap.to_numpy(order="c"),
+        feature_names=X_shap.columns, interaction_index=None)
 
 
 @app.cell(hide_code=True)
@@ -449,13 +426,12 @@ def _(mo):
     mo.md(r"""
     Pour l'heure de visite, nous observons également un comportement moyen décroissant entre 5h et 17h, puis une augmentation jusqu'à 00h. Cette baisse peut s'expliquer par le fait qu'à partir de 17h, il y a beaucoup plus de connexions qu'en milieu de nuit, et que ces utilisateurs sont plus souvent indécis que ceux visitant le site la nuit.
     """)
-    return
 
 
 @app.cell
 def _(X_shap, shap, shap_values):
-    shap.dependence_plot("num_views_session", shap_values, X_shap, interaction_index=None)
-    return
+    shap.dependence_plot("num_views_session", shap_values, X_shap.to_numpy(order="c"),
+        feature_names=X_shap.columns, interaction_index=None)
 
 
 @app.cell(hide_code=True)
@@ -467,7 +443,6 @@ def _(mo):
         Il faut toujours garder en tête qu'il y a des interactions entre les variables, et que le fait d'avoir des valeurs de Shapley élevées pour de faibles valeurs ne peut pas se résumérer à cette seule variable.
     </div>
     """)
-    return
 
 
 @app.cell(hide_code=True)
@@ -482,12 +457,6 @@ def _(mo):
 
     > ➡️ Maintenant que avons construit notre pipeline ML, de la transformation des données à la validation, il nous faut l'appliquer non pas sur un échantillon d'un jour d'historique, mais de $7$ jours d'historique.
     """)
-    return
-
-
-@app.cell
-def _():
-    return
 
 
 if __name__ == "__main__":
