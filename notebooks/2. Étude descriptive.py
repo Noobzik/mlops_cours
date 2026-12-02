@@ -1,6 +1,6 @@
 import marimo
 
-__generated_with = "0.19.9"
+__generated_with = "0.25.2"
 app = marimo.App()
 
 
@@ -77,14 +77,16 @@ def _(mo):
 def _():
     import os
     import numpy as np
-    import pandas as pd
+    import polars as pl
 
-    # La fonction expanduser permet de convertir le répertoire ~ en chemin absolu
-    data = pd.read_csv(os.path.expanduser("data/sample.csv"))
-    print("Taille de l'échantillon :", data.shape[0])
-    print("Taille mémoire : {:2.2f} Mb".format(data.memory_usage().sum() / 1e6))
+    # The expanduser function expands '~' into an absolute path
+    data = pl.read_csv(os.path.expanduser("data/sample.csv"))
+
+    print("Sample size:", data.shape[0])
+    print("Memory usage: {:2.2f} Mb".format(data.estimated_size() / 1e6))
+
     data.head()
-    return data, np, pd
+    return data, np, pl
 
 
 @app.cell(hide_code=True)
@@ -105,6 +107,8 @@ def _(mo):
     ## Statistiques sur les événements
 
     Étudions chaque variable, indépendamment des autres avec des **analyses univariées**.
+
+    _Si c'est la première fois que vous chargez Matplotlib, un délai de chargement est nécessaire pour construire le font cache._
     """)
     return
 
@@ -122,20 +126,32 @@ def _():
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    Pour pouvoir mieux comprendre la temporalité des événements, nous allons extraire les informations depuis la colonne `event_time`.
+    Pour mieux comprendre la chronologie des événements, nous allons extraire des caractéristiques temporelles de la colonne `event_time`. Grâce à son API, Polars offre plusieurs méthodes pour manipuler les heures et les dates.
+
+    Comme nos horodatages sont encodés sous la forme `2019-10-01 05:17:49 UTC`, Polars n'est pas capable d'analyser la date lors de la lecture du `csv`. Nous devons donc fournir le schéma de date en utilisant `to_datetime()`.
+    1. Dans notre contexte, cette méthode prend deux arguments : `format` et `time_zone`.
+    2. Comme nous analysons la date, le résultat remplacera la colonne d'origine `event_time`. Pour cela, on utilise `with_columns` associé à `alias`.
+    3. Il ne reste plus qu'à créer des colonnes supplémentaires pour le jour, l'heure et la minute.
+
+    - Parfois, utiliser `try_parse_dates=True` dans l'argument de `read_csv` fonctionne.
     """)
     return
 
 
 @app.cell
-def _(data, pd):
+def _(data, pl):
     # Conversion de la colonne event_time en type datetime
-    data["event_time"] = pd.to_datetime(data["event_time"])
-
-    data["event_day"] = data["event_time"].dt.day
-    data["event_hour"] = data["event_time"].dt.hour
-    data["event_minute"] = data["event_time"].dt.minute
-    return
+    data_parsed = data.with_columns(
+        pl.col("event_time").str.to_datetime(
+            format="%Y-%m-%d %H:%M:%S %Z",
+            time_zone="UTC",
+        ).alias("event_time")
+    ).with_columns(
+        pl.col("event_time").dt.day().alias("event_day"),
+        pl.col("event_time").dt.hour().alias("event_hour"),
+        pl.col("event_time").dt.minute().alias("event_minute"),
+    )
+    return (data_parsed,)
 
 
 @app.cell(hide_code=True)
@@ -147,44 +163,60 @@ def _(mo):
 
 
 @app.cell
-def _(data, np, plt, sns):
+def _(data_parsed, np, plt, sns):
     import matplotlib.units as munits
     import matplotlib.dates as mdates
     import datetime
 
-    # Permet d'afficher l'axe des abscisses plus joliment
+    # Prettifies date formatting on the x-axis
     converter = mdates.ConciseDateConverter()
     munits.registry[np.datetime64] = converter
     munits.registry[datetime.date] = converter
     munits.registry[datetime.datetime] = converter
 
-    print("Date min :", data["event_time"].min())
-    print("Date max :", data["event_time"].max())
+    print("Min date:", data_parsed["event_time"].min())
+    print("Max date:", data_parsed["event_time"].max())
 
     plt.figure(figsize=(14, 9))
-    sns.histplot(data["event_time"])
-    plt.xlabel("Heure")
-    plt.ylabel("Nombre d'événements")
-    plt.title("Répartition du nombre d'événements le 01-10-2019", fontsize=17)
+    sns.histplot(data_parsed["event_time"])
+    plt.xlabel("Hour")
+    plt.ylabel("Number of events")
+    plt.title("Distribution of event counts on 2019-10-01", fontsize=17)
     plt.show()
+    return
+
+
+@app.cell
+def _(data_parsed, pl):
+    october_first_events = data_parsed.filter(
+        pl.col("event_time").dt.strftime("%Y-%m-%d") == "2019-10-01"
+    ).height
+
+    october_projection = october_first_events * 31
+
+    print(f"Events on October 1: {october_first_events:,}")
+    print(f"Projected October events: {october_projection:,.0f}")
     return
 
 
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    Notre échantillon contient tous les événements survenus le 01/01/2020.
+    Notre échantillon contient tous les événements survenus le 2019-10-01.
 
-    **On s'attend à avoir une ordre de grandeur de 40 à 50 millions d'événements dans le mois**.
+    **Nous nous attendons à un ordre de grandeur de 40 à 50 millions d'événements par mois**.
 
-    Intéressons-nous maintenant aux types d'événement.
+    Le jeu de données contient 1,24 million d'événements pour le 1er octobre. En supposant qu'il s'agisse d'une journée complète de données et que le trafic quotidien reste similaire tout au long du mois d'octobre, le volume mensuel projeté est de 38,6 millions d'événements, soit environ 40 millions. Cependant, il faut tenir compte des périodes de forte activité commerciale, par exemple le Black Friday ou la veille de Noël.
+    (C'est ce que nous appelons l'ordre de grandeur.)
+
+    Examinons à présent les types d'événements.
     """)
     return
 
 
 @app.cell
-def _(data):
-    data["event_type"].unique()
+def _(data_parsed):
+    data_parsed["event_type"].unique()
     return
 
 
@@ -203,28 +235,44 @@ def _(mo):
 
 
 @app.cell
-def _(data, np, plt):
-    events_type_counts = data["event_type"].value_counts() / data.shape[0]
-
-    fig, ax = plt.subplots(figsize=(12, 8), subplot_kw=dict(aspect="equal"))
-
-    wedges, texts = ax.pie(
-        events_type_counts,
-        wedgeprops=dict(width=0.4)
+def _(data_parsed, np, pl, plt):
+    events_type_counts = (
+        data_parsed["event_type"]
+        .drop_nulls()
+        .value_counts(sort=True)
+        .with_columns(
+            (pl.col("count") / data_parsed.height).alias("proportion")
+        )
     )
 
-    for i, p in enumerate(wedges):
-        ang = (p.theta2 - p.theta1)/2. + p.theta1
-        y = np.sin(np.deg2rad(ang))
-        x = np.cos(np.deg2rad(ang))
-        horizontalalignment = {-1: "right", 1: "left"}[int(np.sign(x))]
-        ax.annotate(
-            "{} : {:2.2f}%".format(events_type_counts.index[i], events_type_counts.iloc[i] * 100),
-            xy=(x, y), xytext=(1.1*np.sign(x), 1.4*y),
-            fontsize=16,
-            horizontalalignment=horizontalalignment)
+    fig, ax = plt.subplots(
+        figsize=(12, 8),
+        subplot_kw={"aspect": "equal"},
+    )
 
-    ax.set_title("Proportion des types d'événements de l'échantillon", fontsize=18)
+    wedges, texts = ax.pie(
+        events_type_counts["proportion"].to_numpy(),
+        wedgeprops={"width": 0.4},
+    )
+
+    for wedge, (event_type, proportion) in zip(
+        wedges,
+        events_type_counts.select("event_type", "proportion").iter_rows(),
+    ):
+        angle = (wedge.theta1 + wedge.theta2) / 2
+        y = np.sin(np.deg2rad(angle))
+        x = np.cos(np.deg2rad(angle))
+        side = 1 if x >= 0 else -1
+
+        ax.annotate(
+            f"{event_type} : {proportion:.2%}",
+            xy=(x, y),
+            xytext=(1.1 * side, 1.4 * y),
+            fontsize=16,
+            horizontalalignment="left" if side == 1 else "right",
+        )
+
+    ax.set_title("Proportion of event types in the sample", fontsize=18)
     plt.show()
     return
 
@@ -261,9 +309,9 @@ def _(mo):
 
 
 @app.cell
-def _(data):
-    print("Nombre unique d'utilisateurs :", len(data["user_id"].unique()))
-    print("Nombre de sessions :", len(data["user_session"].unique()))
+def _(data_parsed):
+    print("Unique user count:", len(data_parsed["user_id"].unique()))
+    print("Session count:", len(data_parsed["user_session"].unique()))
     return
 
 
@@ -278,23 +326,57 @@ def _(mo):
 
 
 @app.cell
-def _(data, plt):
+def _(data_parsed, pl, plt):
     import matplotlib.ticker as mtick
-    num_sessions_per_user = data[['user_id', 'user_session']].groupby('user_id').count()['user_session'].value_counts().sort_values(ascending=False)
-    num_sessions_per_user /= num_sessions_per_user.sum()
-    plt.figure(figsize=(14, 9))
-    n_bars = 12
-    _rects = plt.bar(num_sessions_per_user[:n_bars].index, height=num_sessions_per_user[:n_bars])
+
+    num_sessions_per_user = (
+        data_parsed
+        # pandas groupby excludes missing user IDs by default.
+        .filter(pl.col("user_id").is_not_null())
+        .group_by("user_id")
+        .agg(
+            pl.col("user_session").count().alias("session_count")
+        )
+        # Equivalent to value_counts() on the per-user counts.
+        .group_by("session_count")
+        .agg(pl.len().alias("num_users"))
+        .sort("num_users", descending=True)
+        .with_columns(
+            (pl.col("num_users") / pl.col("num_users").sum())
+            .alias("proportion")
+        )
+    )
+
+    _n_bars = 12
+    _plot_data = num_sessions_per_user.head(_n_bars)
+
+    _fig, _ax = plt.subplots(figsize=(14, 9))
+
+    _rects = _ax.bar(
+        _plot_data["session_count"].to_numpy(),
+        height=_plot_data["proportion"].to_numpy(),
+    )
+
     for _rect in _rects:
-        height = _rect.get_height()
-        plt.gca().annotate('{:2.2f}%'.format(height * 100), xy=(_rect.get_x() + _rect.get_width() / 2, height), xytext=(0, 3), textcoords='offset points', fontsize=16 * 10 / n_bars, ha='center', va='bottom')
-    plt.ylabel("Proportion d'utilisateurs")
-    plt.gca().yaxis.set_major_formatter(mtick.PercentFormatter(1, 0))
-    plt.xticks(range(1, n_bars + 1))
-    plt.xlabel('Nombre de sessions')
-    plt.title("Proportion d'utilisateurs par nombre de sessions", fontsize=16)
+        _height = _rect.get_height()
+        _ax.annotate(
+            f"{_height * 100:.2f}%",
+            xy=(_rect.get_x() + _rect.get_width() / 2, _height),
+            xytext=(0, 3),
+            textcoords="offset points",
+            fontsize=16 * 10 / _n_bars,
+            ha="center",
+            va="bottom",
+        )
+
+    _ax.set_ylabel("Proportion of users")
+    _ax.yaxis.set_major_formatter(mtick.PercentFormatter(1, 0))
+    _ax.set_xticks(range(1, _n_bars + 1))
+    _ax.set_xlabel("Number of sessions")
+    _ax.set_title("Proportion of users by number of sessions", fontsize=16)
+
     plt.show()
-    return mtick, n_bars
+    return (mtick,)
 
 
 @app.cell(hide_code=True)
@@ -308,14 +390,31 @@ def _(mo):
 
 
 @app.cell
-def _(data, np):
-    data_purchase = data.copy()
-    data_purchase['purchased'] = np.where(data_purchase['event_type'] == "purchase", 1, 0)
-    data_purchase['purchased'] = data_purchase \
-        .groupby(["user_session"])['purchased'] \
-        .transform("max")
+def _(data_parsed, pl):
+    data_purchase = data_parsed.with_columns(
+        pl.when(pl.col("user_session").is_not_null())
+        .then(
+            (pl.col("event_type") == "purchase")
+            .fill_null(False)
+            .cast(pl.Int64)
+            .max()
+            .over("user_session")
+        )
+        .otherwise(None)
+        .alias("purchased")
+    )
 
-    data_purchase["purchased"].value_counts() / data_purchase["purchased"].shape[0]
+    purchase_proportions = (
+        data_purchase["purchased"]
+        .drop_nulls()
+        .value_counts(sort=True)
+        .with_columns(
+            (pl.col("count") / data_purchase.height).alias("proportion")
+        )
+        .select("purchased", "proportion")
+    )
+
+    purchase_proportions
     return
 
 
@@ -338,15 +437,31 @@ def _(mo):
 
 
 @app.cell
-def _(data, np):
-    data_categories = data.copy()
-    data_categories["category"] = data_categories["category_code"].str.split(".", expand=True)[0]
+def _(data_parsed, pl):
+    data_categories = (
+        data_parsed
+        .with_columns(
+            pl.col("category_code")
+            .str.split(".")
+            .list.first()
+            .alias("category")
+        )
+        .filter(pl.col("category").is_not_null())
+        .group_by("category")
+        .agg(
+            [
+                (pl.col("event_type") == _event_type)
+                .fill_null(False)
+                .cast(pl.Int64)
+                .sum()
+                .alias(f"event_{_event_type}")
+                for _event_type in ["view", "cart", "purchase"]
+            ]
+        )
+        .sort("category")
+        .select("event_view", "event_cart", "event_purchase", "category")
+    )
 
-    for event_type in ["view", "cart", "purchase"]:
-        data_categories["event_{}".format(event_type)] = np.where(data_categories["event_type"] == event_type, 1, 0)
-
-    data_categories = data_categories[["event_view", "event_cart", "event_purchase", "category"]] \
-        .groupby("category").sum()
     data_categories.head()
     return (data_categories,)
 
@@ -360,15 +475,31 @@ def _(mo):
 
 
 @app.cell
-def _(data_categories, n_bars, plt):
-    plt.figure(figsize=(14, 9))
-    _rects = plt.barh(data_categories.index, width=data_categories['event_view'])
+def _(data_categories, plt):
+    _fig, _ax = plt.subplots(figsize=(14, 9))
+
+    _rects = _ax.barh(
+        data_categories["category"].to_list(),
+        width=data_categories["event_view"].to_numpy(),
+    )
+
     for _rect in _rects:
         _width = _rect.get_width()
-        plt.gca().annotate('{}'.format(int(_width)), xy=(_width, _rect.get_y()), xytext=(30, 5), textcoords='offset points', fontsize=16 * 10 / n_bars, ha='center', va='bottom')
-    plt.ylabel('Catégorie')
-    plt.xlabel('Nombre de vues')
-    plt.title('Nombre de vues par catégorie de produit', fontsize=16)
+        _ax.annotate(
+            f"{int(_width):,}",
+            xy=(_width, _rect.get_y() + _rect.get_height() / 2),
+            xytext=(5, 0),
+            textcoords="offset points",
+            fontsize=11,
+            ha="left",
+            va="center",
+        )
+
+    _ax.set_ylabel("Category")
+    _ax.set_xlabel("Number of views")
+    _ax.set_title("Number of views by product category", fontsize=16)
+    _ax.margins(x=0.15)
+
     plt.show()
     return
 
@@ -384,15 +515,31 @@ def _(mo):
 
 
 @app.cell
-def _(data_categories, n_bars, plt):
-    plt.figure(figsize=(14, 9))
-    _rects = plt.barh(data_categories.index, width=data_categories['event_purchase'])
+def _(data_categories, plt):
+    _fig, _ax = plt.subplots(figsize=(14, 9))
+
+    _rects = _ax.barh(
+        data_categories["category"].to_list(),
+        width=data_categories["event_purchase"].to_numpy(),
+    )
+
     for _rect in _rects:
         _width = _rect.get_width()
-        plt.gca().annotate('{}'.format(int(_width)), xy=(_width, _rect.get_y()), xytext=(30, 5), textcoords='offset points', fontsize=16 * 10 / n_bars, ha='center', va='bottom')
-    plt.ylabel('Catégorie')
-    plt.xlabel("Nombre d'achats")
-    plt.title("Nombre d'achats par catégorie de produit", fontsize=16)
+        _ax.annotate(
+            f"{int(_width):,}",
+            xy=(_width, _rect.get_y() + _rect.get_height() / 2),
+            xytext=(5, 0),
+            textcoords="offset points",
+            fontsize=11,
+            ha="left",
+            va="center",
+        )
+
+    _ax.set_ylabel("Category")
+    _ax.set_xlabel("Number of purchases")
+    _ax.set_title("Number of purchases by product category", fontsize=16)
+    _ax.margins(x=0.15)
+
     plt.show()
     return
 
@@ -406,16 +553,40 @@ def _(mo):
 
 
 @app.cell
-def _(data_categories, mtick, n_bars, plt):
-    plt.figure(figsize=(14, 9))
-    _rects = plt.barh(data_categories.index, width=data_categories['event_purchase'] / data_categories['event_view'])
+def _(data_categories, mtick, plt):
+    _fig, _ax = plt.subplots(figsize=(14, 9))
+
+    _rects = _ax.barh(
+        data_categories["category"].to_list(),
+        width=(
+            data_categories["event_purchase"]
+            / data_categories["event_view"]
+        ).to_numpy(),
+    )
+
     for _rect in _rects:
         _width = _rect.get_width()
-        plt.gca().annotate('{:2.2f}%'.format(_width * 100), xy=(_width, _rect.get_y()), xytext=(30, 5), textcoords='offset points', fontsize=16 * 10 / n_bars, ha='center', va='bottom')
-    plt.ylabel('Catégorie')
-    plt.xlabel('Ratio')
-    plt.gca().xaxis.set_major_formatter(mtick.PercentFormatter(xmax=1, decimals=1))
-    plt.title("Ratio du nombre d'achats par nombre de vues", fontsize=16)
+        _ax.annotate(
+            f"{_width:.2%}",
+            xy=(_width, _rect.get_y() + _rect.get_height() / 2),
+            xytext=(5, 0),
+            textcoords="offset points",
+            fontsize=11,
+            ha="left",
+            va="center",
+        )
+
+    _ax.set_ylabel("Catégorie")
+    _ax.set_xlabel("Ratio")
+    _ax.xaxis.set_major_formatter(
+        mtick.PercentFormatter(xmax=1, decimals=1)
+    )
+    _ax.set_title(
+        "Ratio du nombre d'achats par nombre de vues",
+        fontsize=16,
+    )
+    _ax.margins(x=0.15)
+
     plt.show()
     return
 
@@ -440,11 +611,6 @@ def _(mo):
 
     > ➡️ À partir de cette connaissance, nous allons pouvoir mettre en place un premier algorithme avec <b>LightGBM</b>.
     """)
-    return
-
-
-@app.cell
-def _():
     return
 
 
