@@ -1,6 +1,6 @@
 import marimo
 
-__generated_with = "0.19.9"
+__generated_with = "0.25.2"
 app = marimo.App()
 
 
@@ -163,12 +163,12 @@ def _(mo):
 def _():
     import os
     import numpy as np
-    import pandas as pd
+    import polars as pl
     import matplotlib.pyplot as plt
     import seaborn as sns
 
     sns.set()
-    return np, os, pd, plt
+    return np, os, pl, plt
 
 
 @app.cell(hide_code=True)
@@ -180,14 +180,14 @@ def _(mo):
 
 
 @app.cell
-def _(os, pd):
-    X = pd.read_csv(os.path.expanduser("data/X.csv"))
-    y = pd.read_csv(os.path.expanduser("data/y.csv"))
+def _(os, pl):
+    X = pl.read_csv(os.path.expanduser("data/X.csv"))
+    y = pl.read_csv(os.path.expanduser("data/y.csv"))
 
-    X_train = pd.read_csv(os.path.expanduser("data/X_train.csv"))
-    X_test = pd.read_csv(os.path.expanduser("data/X_test.csv"))
-    y_train = pd.read_csv(os.path.expanduser("data/y_train.csv")).values.flatten()
-    y_test = pd.read_csv(os.path.expanduser("data/y_test.csv")).values.flatten()
+    X_train = pl.read_csv(os.path.expanduser("data/X_train.csv"))
+    X_test = pl.read_csv(os.path.expanduser("data/X_test.csv"))
+    y_train = pl.read_csv(os.path.expanduser("data/y_train.csv")).to_series(0)
+    y_test = pl.read_csv(os.path.expanduser("data/y_test.csv")).to_series(0)
     return X, X_test, X_train, y, y_test, y_train
 
 
@@ -215,12 +215,13 @@ def _():
         model_class: Callable[..., Any]  # Covers LGBMClassifier()
         params: dict[str, Any]  # Accepts hp.uniform etc.
         override_schemas: dict[str, type]
-    
+    # DEVICE="cuda"
     MODEL_SPECS: list[ModelSpec] = {
         "name": "LightGBM",
         "model_class": LGBMClassifier,
         "max_evals": 20,
         "params": {
+            # "device_type": DEVICE,
             "learning_rate": hp.uniform("learning_rate", 0.001, 1),
             "num_iterations": hp.quniform("num_iterations", 100, 1000, 20),
             "max_depth": hp.quniform("max_depth", 4, 12, 6),
@@ -265,26 +266,27 @@ def _(LGBMClassifier, MODEL_SPECS: "list[ModelSpec]", X, fmin, np, tpe, y):
     from sklearn.model_selection import RepeatedKFold
 
     def optimize_hyp(instance, training_set, search_space, metric, evals=10):
-        # Fonction que l'on souhaite minimiser (inverse de tau)
+        # Function we wish to minimize (inverse of tau)
         def objective(params):
             for param in set(list(MODEL_SPECS["override_schemas"].keys())).intersection(set(params.keys())):
                 cast_instance = MODEL_SPECS['override_schemas'][param]
                 params[param] = cast_instance(params[param])
 
-            # On répète 3 fois un 5-Fold
+            # Repeat a K-Fold
             rep_kfold = RepeatedKFold(n_splits=4, n_repeats=1)
             scores_test = []
-            for train_I, test_I in rep_kfold.split(X):
-                X_fold_train = X.iloc[train_I, :]
-                y_fold_train = y.iloc[train_I]
-                X_fold_test = X.iloc[test_I, :]
-                y_fold_test = y.iloc[test_I]
 
-                # On entraîne un LightGBM avec les paramètres par défaut
+            for train_I, test_I in rep_kfold.split(X):
+                X_fold_train = X.gather(train_I)
+                y_fold_train = y.gather(train_I)
+                X_fold_test = X.gather(test_I)
+                y_fold_test = y.gather(test_I)
+
+                # Train a LightGBM with parameters
                 model = LGBMClassifier(**params, objective="binary", verbose=-1)
                 model.fit(X_fold_train, y_fold_train)
 
-                # On calcule le score du modèle sur le test
+                # Calculate the model score on the test set
                 scores_test.append(
                     metric(y_fold_test, model.predict(X_fold_test))
                 )
@@ -315,7 +317,7 @@ def _(MODEL_SPECS: "list[ModelSpec]", X_train, optimize_hyp, y_train):
         MODEL_SPECS['model_class'],
         training_set=(X_train, y_train),
         search_space=MODEL_SPECS["params"],
-        metric=lambda x, y: -f1_score(x, y), # Problème de minimisation = inverse du score
+        metric=lambda x, y: -f1_score(x, y), # Minimization problem = inverse of score
         evals=MODEL_SPECS["max_evals"],
     )
     return f1_score, optimum_params
@@ -351,7 +353,7 @@ def _(
     optimum_params,
     y_train,
 ):
-    # Chaque paramètres dont le schéma est surchargé est casté vers le bon type
+    # Each parameter whose schema is overridden is cast to the correct type
     for param in MODEL_SPECS['override_schemas']:
         cast_instance = MODEL_SPECS['override_schemas'][param]
         optimum_params[param] = cast_instance(optimum_params[param])
@@ -454,11 +456,6 @@ def _(mo):
 
     > ➡️ Dernière étape dans la construction du modèle : <b>validation et interprétation</b>.
     """)
-    return
-
-
-@app.cell
-def _():
     return
 
 
