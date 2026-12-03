@@ -419,6 +419,42 @@ def _(mo):
 
 @app.cell(hide_code=True)
 def _(mo):
+    mo.md(r'''
+    Comme nous allons coder proprement nos types, nous allons devoir refactorer le code. Actuellement, nous renvoyons un dictionnaire composé de `features` et de `transform_pipeline`.
+
+    Cependant, lorsque nous allons les réutiliser utlérierment pour les test unitaires par exemple, notre IDE ou `astral/ty` ne pourra pas deviner le schéma du dictionnaire à l'avance (soit seulement à l'execution du programme).
+
+    De ce fait, nous allons introduire une nouvelle classe `EncodedFeatures` qui remplacera le dictionnaire.
+
+    ```py
+    from typing import TypedDict
+
+    class EncodedFeatures(TypedDict):
+        features: pl.DataFrame
+        transform_pipeline: dict[str, LabelEncoder]
+
+    def encode_features(
+        dataset: pl.DataFrame,
+    ) -> EncodedFeatures:
+        """Encode features of data file."""
+        features = dataset.drop(["user_id", "user_session"])
+        transform_pipeline: dict[str, LabelEncoder] = {}
+
+        for label in ["category", "sub_category", "brand"]:
+            col = features[label].cast(pl.String).fill_null("unknown")
+            encoder = LabelEncoder()
+            codes = encoder.fit_transform(col.to_numpy())
+            features = features.with_columns(pl.Series(label, codes, dtype=pl.Int64))
+            transform_pipeline[label] = encoder
+
+        features = features.with_columns(pl.col("weekday").cast(pl.Int64))
+        return EncodedFeatures(features=features, transform_pipeline=transform_pipeline)
+    ```
+    ''')
+
+
+@app.cell(hide_code=True)
+def _(mo):
     mo.md(r"""
     Cette fonction retourne le DataFrame `features`, qui correspond aux données encodées.
 
