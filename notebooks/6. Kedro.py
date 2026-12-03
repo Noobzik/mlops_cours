@@ -378,6 +378,11 @@ def _(mo):
 
 
     ```py
+    import polars as pl
+
+    from sklearn.preprocessing import LabelEncoder
+    from sklearn.model_selection import train_test_split
+
     def encode_features(
         dataset: pl.DataFrame,
     ) -> dict[str, pl.DataFrame | dict[str, LabelEncoder]]:
@@ -428,11 +433,6 @@ def _(mo):
 def _(mo):
     mo.md(r'''
     ```Py
-    import polars as pl
-
-    from sklearn.preprocessing import LabelEncoder
-    from sklearn.model_selection import train_test_split
-
     def split_dataset(dataset: pl.DataFrame, test_ratio: float) -> dict[str, pl.DataFrame]:
         """
         Splits dataset into a training set and a test set.
@@ -551,7 +551,7 @@ def _(mo):
     Relancez la pipeline et tout devrait s'exécuter avec succès.
 
     ```
-    > kedro run --pipeline processing
+    > uv run kedro run --pipeline processing
     [12/17/25 12:44:22] INFO     Using 'conf\logging.yml' as logging configuration. You can change this by setting the                  __init__.py:269
                                  KEDRO_LOGGING_CONFIG environment variable accordingly.
     [12/17/25 12:44:23] INFO     Kedro project purchase-predict                                                                          session.py:330
