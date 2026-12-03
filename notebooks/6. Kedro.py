@@ -212,6 +212,22 @@ def _(mo):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
+    Avant de continuer, nous devons changer la valeur de notre projet minimal de python, elle sera de 3.12 au lieu de 3.11.
+
+    Pour cela, modifiez dans le fichier `pyproject.toml` la ligne suivante:
+    ```py
+    requires-python = ">=3.12"
+    ```
+    et appliquez les modifications en lançant la commande suivante:
+    ```
+    uv sync
+    ```
+    """)
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
     Détaillons tout d'abord chaque dossier de premier niveau.
 
     - `conf` contient tous les fichiers de configuration des paramètres (code, modèle) ainsi que les clés et secrets nécessaires.
