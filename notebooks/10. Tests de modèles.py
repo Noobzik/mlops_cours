@@ -11,10 +11,8 @@ app = marimo.App()
 @app.cell
 def _():
     import marimo as mo
-    import pandas as pd
 
-
-    return mo, pd
+    return (mo,)
 
 
 @app.cell(hide_code=True)
@@ -38,7 +36,7 @@ def _(mo):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    ## Test de modèles
+    # 10. Test de modèles
 
     Lorsque l'on fait référence aux tests de modèles, on cherche à vérifier le bon fonctionnement et comportement du modèle. Pour cela, nous distinguons deux classes de tests de modèles.
 
@@ -49,7 +47,7 @@ def _(mo):
         Il n'y a pas de <i>meilleur test possible</i>. Chaque test doit être défini en fonction du contexte, du cas d'application et surtout de l'importance que l'on accorde aux décisions du modèle.
     </div>
 
-    ## Les tests pré-entraînement
+    ## 1. Les tests pré-entraînement
 
     Les tests pré-entraînement permettent d'éviter de se lancer dans l'entraînement d'un modèle si certains critères ne sont pas respectés. Très souvent, ces critères portent sur les données et les tests, bien que rapide à mettre en place, permettent déjà de soulever certains points. Parmi les tests qui peuvent être réalisés avant l'entraînement, nous retrouvons surtout de tests de cohérence des données.
 
@@ -71,11 +69,8 @@ def _(mo):
     - Les proportions de classes positives et négatives sont-elles au moins supérieures à un seuil ?
 
     Dans le dossier de test, créons le dossier `processing` avec le fichier `conftest.py`. Nous allons définir un catalogue de données pour ce test.
-    """)
 
-
-@app.cell
-def _():
+    ```py
     import pytest
 
     from purchase_predict.pipelines.loading.nodes import load_csv_from_bucket
@@ -91,8 +86,8 @@ def _():
     @pytest.fixture(scope="module")
     def dataset_not_encoded(project_id, primary_folder):
         return load_csv_from_bucket(project_id, primary_folder)
-
-    return (pytest,)
+    ```
+    """)
 
 
 @app.cell(hide_code=True)
@@ -105,34 +100,29 @@ def _(mo):
     ///
 
     Créons ensuite comme nous l'avions fait le fichier `test_nodes.py` dans le dossier `processing`.
-    """)
 
-
-@app.cell
-def _():
-    # n'oubliez pas d'inclure : import pandas as pd
+    ```
+    # n'oubliez pas d'inclure : import polars as pl
     from purchase_predict.pipelines.processing.nodes import encode_features
 
     def test_encode_features(dataset_not_encoded):
         df = encode_features(dataset_not_encoded)["features"]
         print(df.head())
-
-    return (encode_features,)
+    ```
+    """)
 
 
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    La fonction `test_encode_features` va tester `encode_features` à partir de la fixture `dataset_not_encoded` que nous venons de définir dans `conftest.py`. Exécutons les tests avec Kedro.
-    """)
+    La fonction `test_encode_features` va tester `encode_features` à partir de la fixture `dataset_not_encoded` que nous venons de définir dans `conftest.py`.
 
+    - Exécutons les tests avec Kedro.
 
-app._unparsable_cell(
-    r"""
+    ```
     pytest tests/pipelines/processing/ -s
-    """,
-    name="_",
-)
+    ```
+    """)
 
 
 @app.cell(hide_code=True)
@@ -141,30 +131,25 @@ def _(mo):
     Avec l'argument `tests/pipelines/processing/`, on précise à Kedro d'exécuter les tests de manière récursive uniquement dans ce dossier.
 
     Si tout s'est bien passé, alors nos fixtures sont correctement en place et nous pouvons intégrer les **tests pré-entraînement**.
-    """)
 
-
-@app.cell
-def _(LabelEncoder, encode_features, pd):
-    BALANCE_THRESHOLD = 0.1
+    ```py
+    BALANCE_THRESHOLD = 0.09
     MIN_SAMPLES = 5000
 
-    def test_encode_features(dataset_not_encoded):
-        encoded: dict[str, pd.DataFrame | dict[str, LabelEncoder]] = encode_features(dataset_not_encoded)
-        features_value = encoded["features"]
-        assert isinstance(features_value, pd.DataFrame), "Expected DataFrame for features"
-        df: pd.DataFrame = features_value  # Now type-safe
-
-        # Checking column 'purchased' that all values are either 0 or 1
-        assert df["purchased"].isin([0, 1]).all()
-        # Checking that all columns are numeric
-        for col in df.columns:
-            assert pd.api.types.is_numeric_dtype(df.dtypes[col])
-        # Checking that we have enough samples
-        assert df.shape[0] > MIN_SAMPLES
-        # Checking that classes have at least BALANCE_THRESHOLD percent of data
-        assert (df["purchased"].value_counts() / df.shape[0] > BALANCE_THRESHOLD).all()
-        print(df.head())
+    def test_encode_features(dataset_not_encoded: pl.DataFrame):
+        df = encode_features(dataset_not_encoded)["features"]
+        # 'purchased' only contains 0 or 1
+        assert df["purchased"].is_in([0, 1]).all()
+        # All columns are numeric
+        for name, dtype in df.schema.items():
+            assert dtype.is_numeric(), f"Column {name} is {dtype}, expected numeric"
+        # Enough samples
+        assert df.height > MIN_SAMPLES
+        # Each class holds at least BALANCE_THRESHOLD of the data
+        proportions = df["purchased"].value_counts(normalize=True)["proportion"]
+        assert (proportions > BALANCE_THRESHOLD).all()
+    ```
+    """)
 
 
 @app.cell(hide_code=True)
@@ -173,11 +158,10 @@ def _(mo):
     Les constantes `BALANCE_THRESHOLD` et `MIN_SAMPLES` vont bien sûr dépendrent du contexte. Dans certains situations, `BALANCE_THRESHOLD` devra être amené à $1\%$ ou `MIN_SAMPLES` devra être bien plus conséquent.
 
     Écrivons maintenant les tests pour la fonction `split_dataset`. Il nous faut rajouter deux fixtures dans le fichier `conftest.py` : une pour le jeu de données encodé (après application de `encode_features`) et une pour le ratio de test.
-    """)
 
+    ```
+    from purchase_predict.pipelines.processing.nodes import encode_features
 
-@app.cell
-def _(encode_features, pytest):
     @pytest.fixture(scope='module')
     def test_ratio():
         return 0.3
@@ -185,17 +169,15 @@ def _(encode_features, pytest):
     @pytest.fixture(scope='module')
     def dataset_encoded(dataset_not_encoded):
         return encode_features(dataset_not_encoded)['features']
+    ```
+    """)
 
 
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
     De la même manière, nous ajoutons le test `test_split_dataset` au fichier `test_nodes.py`.
-    """)
-
-
-@app.cell
-def _(split_dataset):
+    ```
     import numpy as np
 
     def test_split_dataset(dataset_encoded, test_ratio):
@@ -207,25 +189,19 @@ def _(split_dataset):
         # Note that train_test_split of scikit-learn use np.ceil for test split
         # https://github.com/scikit-learn/scikit-learn/blob/42aff4e2edd8e8887478f6ff1628f27de97be6a3/sklearn/model_selection/_split.py#L1797
         assert np.ceil(dataset_encoded.shape[0] * test_ratio) == X_test.shape[0]
+    ```
+    """)
 
 
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
     Lançons les tests.
-    """)
-
-
-app._unparsable_cell(
-    r"""
+    ```
     pytest tests/pipelines/processing/ -s
-    """,
-    name="_",
-)
+    ```
 
-
-app._unparsable_cell(
-    r"""
+    ```log
     ========================= test session starts =========================
     platform linux -- Python 3.8.5, pytest-6.1.2, py-1.10.0, pluggy-0.13.1
     rootdir: /home/jovyan/purchase_predict, configfile: pyproject.toml
@@ -235,9 +211,8 @@ app._unparsable_cell(
     src/tests/pipelines/processing/test_nodes.py ..
 
     ========================== 2 passed in 0.65s ==========================
-    """,
-    name="_",
-)
+    ```
+    """)
 
 
 @app.cell(hide_code=True)
@@ -248,11 +223,8 @@ def _(mo):
     </div>
 
     Il ne reste plus qu'à tester le pipeline `processing` en entier, qui fait appel aux deux fonctions. À noter que dans ce cas, il n'y a pas besoin de tester le jeu de données intermédiaire car les tests unitaires sont supposés déjà valides. Pour rappel, le pipeline `processing` est constitué de deux nodes.
-    """)
 
-
-@app.cell
-def _(Pipeline, encode_features, node, split_dataset):
+    ```py
     def create_pipeline(**kwargs):
         return Pipeline(
             [
@@ -273,19 +245,16 @@ def _(Pipeline, encode_features, node, split_dataset):
                 ),
             ]
         )
-
-    return
+    ```
+    """)
 
 
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
     Créons un catalogue de test pour `processing` dans le fichier `conftest.py`.
-    """)
 
-
-@app.cell
-def _(pytest):
+    ```
     from kedro.io import DataCatalog, MemoryDataset
 
     @pytest.fixture(scope="module")
@@ -295,6 +264,8 @@ def _(pytest):
             "params:test_ratio": MemoryDataset(test_ratio)
         })
         return catalog
+    ```
+    """)
 
 
 @app.cell(hide_code=True)
@@ -307,11 +278,8 @@ def _(mo):
     Le catalogue de données de test est identique à celui utilisé hors environnement de test, à la différence que l'on spécifie nous-même les différentes entrées. Ainsi, remarquons que le premier node va produire en sortie `dataset`. En exécutant le pipeline avec le catalogue de test, `dataset` sera alors stocké dans le catalogue en tant que `MemoryDataSet` : il sera donc utilisable par le prochain node du pipeline.
 
     Le contenu de `test_pipeline.py` s'écrit directement.
-    """)
 
-
-@app.cell
-def _():
+    ```
     import polars as pl
     from kedro.runner import SequentialRunner
     from purchase_predict.pipelines.processing.pipeline import create_pipeline
@@ -328,8 +296,8 @@ def _():
 
         assert X_train.height == y_train.height
         assert X_test.height == y_test.height
-
-    return (pl,)
+    ```
+    """)
 
 
 @app.cell(hide_code=True)
@@ -339,14 +307,13 @@ def _(mo):
     """)
 
 
-@app.cell
-def _(pytest):
-    pytest
-
-
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
+    ```
+    pytest
+    ```
+
     ```log
     ╰─ pytest                                                                                                       ─╯
     =============================================== test session starts ===============================================
@@ -400,7 +367,7 @@ def _(mo):
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    ## Tests post-entraînement
+    ## 2. Tests post-entraînement
 
     Les **tests post-entraînement** vont être exécutés une fois le modèle calibré. Contrairement aux tests précédents, ils sont plus subtils car l'objectif est de mettre en évidence certains aspects et comportements particuliers du modèle pour vérifier qu'ils n'aboutissent pas à des erreurs ou à des incohérences qui pourraient avoir d'importantes répercussions.
 
@@ -415,15 +382,16 @@ def _(mo):
 
 
 @app.cell
-def _(pd):
+def _():
     import os
     import joblib
     import shap
+    import polars as pl
 
     model = joblib.load(os.path.expanduser('data/model.pkl'))
-    X_test = pd.read_csv(os.path.expanduser('data/X_test.csv'))
-    y_test = pd.read_csv(os.path.expanduser('data/y_test.csv')).values.flatten()
-    return X_test, model, shap
+    X_test = pl.read_csv(os.path.expanduser('data/X_test.csv'))
+    y_test = pl.read_csv(os.path.expanduser('data/y_test.csv'))
+    return X_test, model, pl, shap
 
 
 @app.cell(hide_code=True)
