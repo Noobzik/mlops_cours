@@ -94,7 +94,9 @@ def main():
             download_file(url, output_dir=target_directory)
         except requests.RequestException as exc:
             print(f"Failed downloading {url}: {exc}")
+    print("Generating sample data")
     generate_sample_data()
+    print("Generating test data")
     generate_test_date()
 
 if __name__ == "__main__":
