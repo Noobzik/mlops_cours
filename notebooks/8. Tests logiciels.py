@@ -474,10 +474,17 @@ app._unparsable_cell(
 
 app._unparsable_cell(
     r"""
-    uv sync
+    uv sync extra --dev
     """,
     name="_",
 )
+
+
+@app.cell(hide_code=True)
+def _(mo):
+    mo.md(r"""
+    Pensez à supprimer le fichier test_run.py qui nous servira pas.
+    """)
 
 
 @app.cell(hide_code=True)
@@ -658,7 +665,10 @@ def _():
 @app.cell(hide_code=True)
 def _(mo):
     mo.md(r"""
-    Nous récupérons la fonction `create_pipeline` permettant de créer le pipeline que nous souhaitons tester. Dans le test unitaire, nous instancions un `SequentialRunner`, qui exécutera le pipeline de manière séquentielle. Ensuite, nous créons une instance du pipeline et enfin nous exécuter ce dernier. Remarquons la variable `catalog_test` : il s'agit d'un catalogue de données spécifiquement crée pour le test. Plutôt que d'utiliser celui par défaut dans le fichier `catalog.yml`, nous allons pouvoir spécifier des données propres aux tests qui ne va pas perturber le catalogue déjà présent.
+    - Nous récupérons la fonction `create_pipeline` permettant de créer le pipeline que nous souhaitons tester.
+    - Dans le test unitaire, nous instancions un `SequentialRunner`, qui exécutera le pipeline de manière séquentielle.
+    - Ensuite, nous créons une instance du pipeline et enfin nous exécuter ce dernier. Remarquons la variable `catalog_test` : il s'agit d'un catalogue de données spécifiquement crée pour le test.
+    - Plutôt que d'utiliser celui par défaut dans le fichier `catalog.yml`, nous allons pouvoir spécifier des données propres aux tests qui ne va pas perturber le catalogue déjà présent.
 
     Le catalogue de données représente lui aussi une fixture que nous rajoutons dans `conftest.py`.
     """)
@@ -728,7 +738,7 @@ def _(mo):
 
 app._unparsable_cell(
     r"""
-    kedro test
+    uv run pytest 
     """,
     name="_",
 )
@@ -788,8 +798,8 @@ def _(mo):
 
 
 @app.cell
-def _():
-    import pandas as pd
+def _(pd):
+    import polars as pl
     from kedro.runner import SequentialRunner
 
     from purchase_predict.pipelines.loading.pipeline import create_pipeline
@@ -801,8 +811,10 @@ def _():
         pipeline_output = runner.run(pipeline, catalog_test)
         df = pipeline_output["primary"].load()
         assert type(df) is pd.DataFrame
-        assert df.shape[1] == 16
-        assert "purchased" in df
+        assert df.width == 16
+        assert "purchased" in df.columns
+
+    return (pl,)
 
 
 @app.cell(hide_code=True)
