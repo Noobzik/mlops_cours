@@ -74,7 +74,7 @@ def _(mo):
 
     from lightgbm.sklearn import LGBMClassifier
 
-    from typing import Any
+    from typing import Any, TypedDict, Protocol, Self, TypeVar
     from hyperopt import hp, tpe, fmin
 
     import warnings
@@ -111,6 +111,11 @@ def _(mo):
     - `override_schemas` est un champ qui contient les hyper-paramètres dont le type doit être modifié avant d'entraîner le modèle.
 
     Par exemple, l'hyper-paramètre `max_depth` doit être entier, mais un point de l'espace peut produire un flottant ($10.0$ au lieu de $10$). Dans ce cas, il faut forcer la conversion en entier pour éviter une erreur générée par LightGBM.
+
+    On oublie pas d'ajouter les dépendances
+    ```
+    uv add lightgbm hyperopt
+    ```
     """)
 
 
@@ -301,8 +306,6 @@ def _(mo):
     ```py
     class AutoMLResult(TypedDict):
         model: PredictorEstimator
-        mlflow_run_id: str
-        mlflow_model_uri: str
     ```
 
     Comme nous pouvons entraîner plusieurs modèles, nous avons également besoin d'un type spécifique pour gérer plusieurs métriques de modèles à la fois. C'est le rôle de `TrainedModel` :
@@ -361,8 +364,8 @@ def _(mo):
             )
 
         # In case we have multiple models
-        best_model = max(opt_models, key=lambda x: x["score"])
-        return dict(model=best_model)
+        best = max(opt_models, key=lambda x: x["score"])
+        return AutoMLResult(model=best["model"])
 
     ```
     ''')
