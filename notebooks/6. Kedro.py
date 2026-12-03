@@ -218,10 +218,6 @@ def _(mo):
     ```py
     requires-python = ">=3.12"
     ```
-    et appliquez les modifications en lançant la commande suivante:
-    ```
-    uv sync
-    ```
     """)
 
 
