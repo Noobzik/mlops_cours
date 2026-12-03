@@ -8,11 +8,11 @@ from tqdm import tqdm
 FILES = [
     "https://data.rees46.com/datasets/marketplace/2019-Oct.csv.gz",
     "https://data.rees46.com/datasets/marketplace/2019-Nov.csv.gz",
-    "https://data.rees46.com/datasets/marketplace/2019-Dec.csv.gz",
-    "https://data.rees46.com/datasets/marketplace/2020-Jan.csv.gz",
-    "https://data.rees46.com/datasets/marketplace/2020-Feb.csv.gz",
-    "https://data.rees46.com/datasets/marketplace/2020-Mar.csv.gz",
-    "https://data.rees46.com/datasets/marketplace/2020-Apr.csv.gz",
+#    "https://data.rees46.com/datasets/marketplace/2019-Dec.csv.gz",
+#    "https://data.rees46.com/datasets/marketplace/2020-Jan.csv.gz",
+#    "https://data.rees46.com/datasets/marketplace/2020-Feb.csv.gz",
+     "https://data.rees46.com/datasets/marketplace/2020-Mar.csv.gz", # Pour les tests
+#    "https://data.rees46.com/datasets/marketplace/2020-Apr.csv.gz",
 ]
 
 def download_file(url: str, output_dir: str = "data", chunk_size: int = 1024 * 1024) -> None:
@@ -82,7 +82,7 @@ def generate_sample_data():
 
 
 def generate_test_date():
-    pl.scan_csv("data/2020-Mar.csv.gz").tail(20000).collect().write_csv("data_test/test.csv")
+    pl.scan_csv("data/2020-Mar.csv.gz").tail(20000).collect().write_csv("data/test.csv")
     return
 
 
@@ -98,6 +98,6 @@ def main():
     generate_test_date()
 
 if __name__ == "__main__":
-    # main()
+    main()
     # generate_sample_data()
-    generate_test_date()
+    # generate_test_date()
